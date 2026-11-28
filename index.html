@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <!-- Лист персонажа Касель, следопыт 2 уровня, редакция 2014. -->
-     Как переделать под своего героя: см. ИНСТРУКЦИЯ-ДЛЯ-ИИ.md и КАРТА-КОДА.md рядом с этой папкой. -->
 <html lang="ru">
 <head>
 <meta charset="utf-8">
@@ -779,6 +778,44 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
 .atk{border-color:rgba(139,158,231,.36)!important;background:linear-gradient(160deg,rgba(33,35,66,.95),rgba(16,19,36,.95))!important}
 .splash::after{background:linear-gradient(0deg,#0b0e1b 0%,rgba(11,14,27,.25) 58%,transparent)!important}
 .kasel-test-profile .head::after{content:"ТЕСТ · 10 ур.";font-size:10px;color:#b9c7f2;margin-left:6px}
+
+/* KASEL v3 — gallery and biography; keep existing four tabs and all game logic */
+.tabs{grid-template-columns:repeat(5,minmax(0,1fr))}
+.tabs .bio-ti{width:42px;height:42px;opacity:.72;transition:opacity .2s,transform .2s,filter .2s}
+.tabs button.on .bio-ti{opacity:1;transform:translateY(-2px);filter:drop-shadow(0 0 7px rgba(209,177,132,.5))}
+#p-bio .bio-screen{height:auto!important;min-height:calc(100svh - var(--tabh));gap:16px;padding-bottom:34px}
+.bio-head{text-align:center;padding:6px 10px 3px}
+.bio-head h1{font-size:42px;color:#e7e7fa}
+.bio-head p{margin:6px 0 0;color:#b7b8d7;font:italic 500 18px/1.25 'Cormorant Garamond',serif}
+.bio-figure{margin:0;border:1px solid rgba(154,171,236,.35);border-radius:16px;background:linear-gradient(155deg,rgba(27,29,57,.95),rgba(12,15,30,.95));overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.22)}
+.bio-figure .bio-image-button{display:block;width:100%;text-align:left;cursor:zoom-in}
+.bio-figure img{display:block;width:100%;height:auto;object-fit:contain}
+.bio-figure figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;font-size:15px;color:#d0d2ee}
+.bio-figure figcaption span:last-child{color:#abb2da;font-size:12px}
+.bio-text{border:1px solid rgba(154,171,236,.30);border-radius:16px;padding:17px;background:rgba(18,20,39,.86)}
+.bio-text h2{font-size:30px;color:#e7e7fa}
+.bio-text p{color:#aeb3d0;line-height:1.6;margin:11px 0 0}
+.bio-viewer[hidden]{display:none!important}
+.bio-viewer{position:fixed;inset:0;z-index:260;background:rgba(5,7,17,.97);display:flex;align-items:center;justify-content:center;padding:60px 10px 18px}
+.bio-viewer img{display:block;max-width:100%;max-height:calc(100dvh - 90px);width:auto;height:auto;object-fit:contain;user-select:none}
+.bio-view-close{position:absolute;top:calc(10px + env(safe-area-inset-top));right:12px;min-width:44px;min-height:44px;background:rgba(37,40,70,.95);border:1px solid rgba(180,193,255,.55);border-radius:50%;font-size:28px;line-height:1;color:#f1f1ff}
+@media (min-width:740px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}#p-bio .bio-screen{min-height:calc(100svh - var(--toph))}.tabs .bio-ti{width:27px;height:27px}.tabs button.on .bio-ti{transform:none}}
+
+/* Kasel biography content, transcribed from approved short-bio PDF */
+#p-bio .bio-text{padding:22px 18px 26px;color:#d7d6e7}
+#p-bio .bio-text>h2{font:600 31px/1.1 'Cormorant Garamond',serif;margin:0 0 17px;color:#edf0ff}
+#p-bio .bio-facts{display:grid;gap:10px;margin:0 0 22px;padding:14px;border:1px solid rgba(154,171,236,.22);border-radius:12px;background:rgba(10,14,32,.45)}
+#p-bio .bio-facts>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:9px;align-items:start}
+#p-bio .bio-facts dt{font:700 14px/1.3 'Alegreya',serif;color:#b6c1e8}
+#p-bio .bio-facts dd{margin:0;font:400 15px/1.45 'Alegreya',serif;color:#e4e2f0}
+#p-bio .bio-section{padding:17px 0 4px;border-top:1px solid rgba(161,176,225,.18)}
+#p-bio .bio-section h3{font:600 27px/1.15 'Cormorant Garamond',serif;margin:0 0 10px;color:#dddffb}
+#p-bio .bio-section p{font:400 16px/1.62 'Alegreya',serif;color:#d4d5e5;margin:0 0 13px;overflow-wrap:break-word}
+#p-bio .bio-points{list-style:none;padding:0;margin:0 0 9px;display:grid;gap:11px}
+#p-bio .bio-points li{position:relative;padding-left:17px;font:400 16px/1.55 'Alegreya',serif;color:#d4d5e5}
+#p-bio .bio-points li:before{content:'✧';position:absolute;left:0;top:0;color:#9caeea}
+#p-bio .bio-points strong{font-weight:700;color:#ece9fb}
+@media (max-width:370px){#p-bio .bio-facts>div{grid-template-columns:1fr;gap:2px}}
 </style>
 </head>
 <body>
@@ -854,13 +891,109 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
   <div class="igrid" id="igrid"></div>
  </div></section>
 
+
+<section class="page" id="p-bio" aria-label="Биография Каселя"><div class="screen bio-screen">
+  <header class="bio-head"><h1>Касель</h1><p>Шадар-кай · следопыт · Сумрачный охотник</p></header>
+  <figure class="bio-figure">
+    <button class="bio-image-button" data-bio-zoom="art/icon-512.png" data-bio-alt="Портрет Каселя" aria-label="Увеличить портрет Каселя"><img src="art/icon-512.png" alt="Портрет Каселя, крупный план" loading="lazy"></button>
+    <figcaption><span>Портрет</span><span>Нажми, чтобы увеличить</span></figcaption>
+  </figure>
+  <figure class="bio-figure">
+    <button class="bio-image-button" data-bio-zoom="art/portrait.webp" data-bio-alt="Касель в полный рост" aria-label="Увеличить изображение Каселя в полный рост"><img src="art/portrait.webp" alt="Касель в полный рост с луком и клинками" loading="lazy"></button>
+    <figcaption><span>Внешний вид</span><span>Нажми, чтобы увеличить</span></figcaption>
+  </figure>
+  <section class="bio-text" aria-labelledby="bio-title">
+    <h2 id="bio-title">История и характер</h2>
+    <dl class="bio-facts">
+      <div><dt>Прошлое</dt><dd>Разрушение, преданность</dd></div>
+      <div><dt>Мотивация</dt><dd>Справедливость.</dd></div>
+      <div><dt>Реликвия</dt><dd>Сломанный клинок отца, найденный среди вещей, проданных убийцами клана.</dd></div>
+    </dl>
+    <section class="bio-section"><h3>Внешность</h3>
+      <p>Касель — молодой эльф ростом около 180 см, худощавого, телосложения. Ему около 23 лет на вид, 60 лет эльфийских. У него длинные чёрные волосы, собранные в низкий, слегка растрёпанный пучок, есть широкая седая прядь. Кожа бледная, почти белая, с холодным сероватым оттенком. Глаза очень светлые, блеклого серо-голубоватого цвета. Выражение лица задумчивое, меланхоличное, иногда угрюмое. Одет в тёмное практичное снаряжение следопыта, за спиной носит лук, на поясе — два клинка.</p>
+    </section>
+    <section class="bio-section"><h3>Характер</h3>
+      <p>Касель — дисциплинированный, ответственный, немногословный и несколько угрюмый. Наблюдателен, осторожен, серьёзно относится к опасностям и собственным обязанностям. Склонен к меланхолии и некоторой драматичности. Обладает сухим, иногда едким чувством юмора, особенно заметным в общении с младшим братом.</p>
+    </section>
+    <section class="bio-section"><h3>Недостатки</h3>
+      <ul class="bio-points">
+        <li><strong>Тревога.</strong> Боится потерять Каэла, особенно понимая, насколько опасен путь мести, который они выбрали.</li>
+        <li><strong>Навязчивая идея.</strong> Месть за уничтоженный клан стала одной из главных целей его жизни и способна затмевать другие приоритеты.</li>
+      </ul>
+    </section>
+    <section class="bio-section"><h3>Слабости</h3>
+      <p>Главная слабость Каселя — страх вновь оказаться неспособным защитить близкого человека. Он тяжело переживает собственные ошибки и стремится контролировать обстоятельства, даже когда это невозможно.</p>
+    </section>
+    <section class="bio-section"><h3>Идеалы</h3>
+      <ul class="bio-points">
+        <li><strong>Справедливость и возмездие.</strong> Виновные в уничтожении его клана должны ответить за содеянное.</li>
+        <li><strong>Верность.</strong> Семейные узы и преданность имеют для него огромное значение.</li>
+      </ul>
+    </section>
+    <section class="bio-section"><h3>Привязанности</h3>
+      <ul class="bio-points">
+        <li><strong>Каэл</strong> — младший на десять минут брат-двойняшка, единственный оставшийся кровный родственник. Касель любит его, хотя часто раздражается из-за его беззаботности.</li>
+        <li><strong>Бенни</strong> — полуэльф-бард, владелец таверны «Соблазнительная кружка», который приютил и воспитал братьев.</li>
+      </ul>
+    </section>
+    <section class="bio-section"><h3>Главный внутренний конфликт</h3>
+      <p>Касель твёрдо намерен отомстить убийцам своего клана. Однако понимает, что на этом пути может оказаться в опасности не только он сам, но и Каэл — последний оставшийся ему кровный родственник. Он не может отказаться от мести, но боится, что её цена окажется слишком высокой.</p>
+    </section>
+    <section class="bio-section"><h3>Биография</h3>
+      <p>Касель и его младший брат Каэл родились в небольшом поселении шадар-каев в Царстве Теней. Их клан состоял из сумрачных охотников, занимавшихся выслеживанием опасных существ и борьбой с обитателями тьмы. По неизвестным детям причинам клан подвергался преследованию и был вынужден скрываться от врагов.</p>
+      <p>Когда братья были ещё детьми, неизвестные нападавшие обнаружили поселение и полностью уничтожили его вместе со всеми обитателями. Касель и Каэл спаслись лишь благодаря случайности: незадолго до нападения Каэл ушёл в лес, а Касель отправился на его поиски.</p>
+      <p>Вернувшись, они обнаружили горящее поселение. Дождавшись ухода нападавших, братья вернулись на пепелище, но не нашли выживших.</p>
+      <p>Касель и Каэл отыскали следы врагов и вместе последовали за ними. Спустя долгий и изнурительный путь они обнаружили закрывающийся портал, через который нападавшие покинули Царство Теней. Братья успели пройти сквозь него и оказались на Материальном плане в лесах неподалёку от Эльфодрева, там дети наткнулись на полуэльфа-барда Бенни. Ошибочно приняв его за одного из убийц своего клана, они попытались напасть на него, но были быстро обезврежены. Выяснив, что произошло, Бенни отвёл братьев в собственную таверну «Соблазнительная кружка», накормил, приютил и попытался помочь с поисками.</p>
+      <p>Бенни выяснил, что незадолго до этого группа подозрительных странников продала местному купцу несколько вещей. Среди них Касель узнал обломок отцовского клинка, который сохранил и до сих пор носит с собой.</p>
+      <p>След убийц оборвался: они покинули Эльфодрево, направившись в Хилсфар и больше не оставили следов.</p>
+      <p>Бенни взял осиротевших братьев под свою опеку и вырастил их в собственной таверне. Они помогали ему с хозяйством, знакомились с обитателями Материального плана и слушали истории о его многочисленных приключениях. В таверну часто наведывались прежние товарищи Бенни. Одним из них был Георгий — гуманоидный гусь-воин, утверждавший, что является драконорождённым. Он заметил в Каселе потенциал хорошего воина и помог ему понять, как развивать собственные способности, готовиться к сражениям и совершенствовать боевую подготовку.</p>
+      <p>Касель никогда не забывал о судьбе родного клана. Его главной целью остаётся поиск виновных в нападении, выяснение причин уничтожения поселения и месть убийцам семьи.</p>
+      <p>Он подозревает, что Каэл разделяет его стремление к возмездию, пусть может и не с такой силой. При этом Касель опасается, что однажды их поиски приведут к сражению, из которого его брат уже не вернётся.</p>
+      <p>Именно между желанием отомстить за погибшую семью и страхом потерять последнего кровного родственника проходит главный внутренний конфликт Каселя.</p>
+    </section>
+  </section>
+</div></section>
+
 <nav class="tabs" id="tabs">
   <button data-p="p-char" class="on" aria-label="Персонаж"><img class="ti fc2" src="art/face.webp" alt=""></button>
   <button data-p="p-social" aria-label="Общение"><img class="ti px" src="art/ab-cha.webp" alt=""></button>
   <button data-p="p-fight" aria-label="Бой"><img class="ti px" src="art/ab-dex.webp" alt=""></button>
   <button data-p="p-inv" aria-label="Инвентарь"><img class="ti px" src="art/ab-int.webp" alt=""></button>
+  <button data-p="p-bio" aria-label="Биография" title="Биография"><svg xmlns="http://www.w3.org/2000/svg" class="bio-ti" viewBox="0 0 96 96" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="kb5-paper" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e5d5b5"/><stop offset=".48" stop-color="#c8ad85"/><stop offset="1" stop-color="#91704e"/></linearGradient>
+    <linearGradient id="kb5-roll" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#f2dfbb"/><stop offset=".3" stop-color="#c7a780"/><stop offset=".7" stop-color="#977353"/><stop offset="1" stop-color="#634632"/></linearGradient>
+    <linearGradient id="kb5-feather" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e3e3e3"/><stop offset=".36" stop-color="#bfc2c6"/><stop offset=".72" stop-color="#7d8288"/><stop offset="1" stop-color="#454a51"/></linearGradient>
+    <linearGradient id="kb5-nib" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8e9ec"/><stop offset=".55" stop-color="#9a9ea3"/><stop offset="1" stop-color="#5e636b"/></linearGradient>
+  </defs>
+  <!-- Scroll paper, top and bottom rolls -->
+  <path d="M24 22 C35 24 48 24 60 21 C57 32 60 54 62 69 C47 66 35 68 23 71 C26 52 26 37 24 22Z" fill="url(#kb5-paper)" stroke="#4d372b" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M18 16 C16 18 16 26 21 29 C24 31 30 28 30 24 C40 25 55 24 64 20 C67 17 65 13 61 13 C47 17 30 17 22 15Z" fill="url(#kb5-roll)" stroke="#5c4432" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M21 18 C17 19 18 26 22 26 C26 26 28 22 25 20 C22 18 20 21 22 23" fill="none" stroke="#8e7255" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M31 21 C43 22 54 20 61 17" stroke="#fff2d6" stroke-opacity=".60" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <path d="M18 70 C31 67 49 66 61 69 C68 67 74 71 71 77 C69 81 65 82 60 79 C48 77 32 79 22 83 C15 83 13 79 15 74 C15 73 16 72 18 70Z" fill="url(#kb5-roll)" stroke="#4d372b" stroke-width="2.6" stroke-linejoin="round"/>
+  <path d="M20 74 C15 73 16 80 21 80 C25 80 27 75 23 74 C21 73 19 75 21 77" fill="none" stroke="#8e7255" stroke-width="2.1" stroke-linecap="round"/>
+  <path d="M30 74 C41 72 55 73 65 75" fill="none" stroke="#f6e5c5" stroke-width="1.5" stroke-opacity=".5"/>
+  <!-- Short stylized writing lines -->
+  <g stroke="#75553b" stroke-width="2.1" fill="none" stroke-linecap="round" opacity=".65">
+    <path d="M33 37 Q41 35 49 36"/>
+    <path d="M32 46 Q39 44 45 45"/>
+    <path d="M32 55 Q39 53 43 54"/>
+    <path d="M32 63 Q38 61 41 62"/>
+  </g>
+  <!-- Quill: luminous plume with dark underside -->
+  <path d="M50 59 C49 46 52 34 60 23 C69 12 82 10 86 8 C85 23 79 39 68 47 C62 51 56 55 50 59Z" fill="url(#kb5-feather)" stroke="#444850" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M51 56 C57 44 72 25 85 10" fill="none" stroke="#f2f3f5" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M60 26 C66 28 71 27 76 23 M56 34 C62 36 68 35 73 31 M53 42 C58 44 62 44 68 41" fill="none" stroke="#80858a" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M51 56 L44 72 L48 70 L53 59" fill="url(#kb5-nib)" stroke="#444850" stroke-width="2.0" stroke-linejoin="round"/>
+  <circle cx="48.5" cy="66" r="1.3" fill="#3b4048"/>
+  <!-- Delicate magic sparkle -->
+  <path d="M67 8 L69.3 4 L71.5 8 L76 10 L71.5 12 L69.3 16 L67 12 L62.5 10Z" fill="#d2c0a0" opacity=".9" transform="translate(-21 0) scale(.75)"/>
+</svg>
+</button>
 </nav>
 
+<div class="bio-viewer" id="bioViewer" role="dialog" aria-modal="true" aria-label="Просмотр изображения Каселя" hidden><button class="bio-view-close" id="bioViewerClose" aria-label="Закрыть изображение">×</button><img id="bioViewerImage" src="" alt=""></div>
 <div class="dim" id="dim"></div>
 <div class="drawer" id="drawer"><div class="grab"></div><div id="dbody"></div></div>
 <div class="roll" id="roll"><div class="shd" id="shd"></div><div class="die" id="die"></div><div class="res" id="res"></div></div>
@@ -2529,9 +2662,18 @@ const oldConcSave=INFO.conc;
 // PDF is authoritative; future subclass capabilities deliberately not prepopulated.
 
 renderAll();fit();setTimeout(fit,300);wideFix();
+
+/* Full-size gallery images and approved biography content. */
+const bioViewer=document.getElementById('bioViewer');
+const bioViewerImage=document.getElementById('bioViewerImage');
+function closeBioViewer(){bioViewer.hidden=true;bioViewerImage.removeAttribute('src');}
+document.getElementById('p-bio').addEventListener('click',e=>{const b=e.target.closest('[data-bio-zoom]');if(!b)return;bioViewerImage.src=b.dataset.bioZoom;bioViewerImage.alt=b.dataset.bioAlt;bioViewer.hidden=false;document.getElementById('bioViewerClose').focus();});
+document.getElementById('bioViewerClose').addEventListener('click',closeBioViewer);
+bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-11-28-kasel-2';
+const BUILD='2026-11-28-kasel-5-scroll-icon';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
