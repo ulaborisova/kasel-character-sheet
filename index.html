@@ -1043,6 +1043,22 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
   bottom: 7px;
   opacity: .18;
 }
+
+/* Kasel biography: simple access gate for casual visitors, not encryption. */
+#p-bio:not(.bio-unlocked){display:none!important}
+.bio-gate[hidden]{display:none!important}
+.bio-gate{position:fixed;inset:0;z-index:350;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(3,6,17,.83);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.bio-gate-panel{width:min(100%,365px);padding:23px 21px 20px;border:1px solid rgba(186,191,234,.38);border-radius:18px;background:linear-gradient(155deg,#252440,#121624 72%);box-shadow:0 25px 65px rgba(0,0,0,.55);color:#f0eef7}
+.bio-gate-icon{margin:0 auto 8px;width:42px;height:42px;border:1px solid rgba(217,185,145,.55);border-radius:50%;display:grid;place-items:center;font-size:25px;color:#e1c7a4}
+.bio-gate-panel h2{margin:0 0 8px;font:600 32px/1.1 'Cormorant Garamond',Georgia,serif;text-align:center;color:#f0e8df}
+.bio-gate-panel p{margin:0 0 16px;text-align:center;color:#bfc2dc;font:16px/1.35 'Alegreya',Georgia,serif}
+.bio-gate-panel label{display:block;margin:0 0 7px;font-size:14px;color:#e2d6c8}
+.bio-gate-panel input{display:block;width:100%;height:46px;background:#0c1124;border:1px solid rgba(177,187,227,.42);border-radius:10px;color:#f5f1f2;text-align:left;font-size:17px;padding:10px 12px;outline:none}
+.bio-gate-panel input:focus{border-color:#c1b4ef;box-shadow:0 0 0 2px rgba(156,137,226,.22)}
+.bio-gate-error{min-height:21px;margin:7px 0 2px;color:#f4a1b2;font-size:14px;text-align:left}
+.bio-gate-actions{display:flex;gap:10px;margin-top:12px}
+.bio-gate-actions button{flex:1;min-height:44px;border-radius:11px;border:1px solid rgba(176,178,211,.35);background:rgba(36,39,70,.75);color:#f0eafa;font:600 16px 'Alegreya',Georgia,serif}
+.bio-gate-actions button[type=submit]{background:linear-gradient(145deg,#89769d,#62527d);border-color:rgba(216,204,234,.55);color:#fff}
 </style>
 </head>
 <body>
@@ -1226,6 +1242,22 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
 </svg>
 </button>
 </nav>
+
+
+<div class="bio-gate" id="bioGate" role="dialog" aria-modal="true" aria-labelledby="bioGateTitle" hidden>
+  <form class="bio-gate-panel" id="bioGateForm" autocomplete="off">
+    <div class="bio-gate-icon" aria-hidden="true">✦</div>
+    <h2 id="bioGateTitle">Биография Каселя</h2>
+    <p>Для просмотра введите кодовое слово.</p>
+    <label for="bioGateWord">Кодовое слово</label>
+    <input type="password" id="bioGateWord" name="codeword" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <div class="bio-gate-error" id="bioGateError" role="status" aria-live="polite"></div>
+    <div class="bio-gate-actions">
+      <button type="button" id="bioGateCancel">Отмена</button>
+      <button type="submit">Открыть</button>
+    </div>
+  </form>
+</div>
 
 <div class="bio-viewer" id="bioViewer" role="dialog" aria-modal="true" aria-label="Просмотр изображения Каселя" hidden><button class="bio-view-close" id="bioViewerClose" aria-label="Закрыть изображение">×</button><img id="bioViewerImage" src="" alt=""></div>
 <div class="dim" id="dim"></div>
@@ -2908,6 +2940,38 @@ const oldConcSave=INFO.conc;
 
 renderAll();fit();setTimeout(fit,300);wideFix();
 
+
+/* Biography tab: unlocking stays active only until the page is reloaded. */
+(() => {
+  const tabBar=document.getElementById('tabs');
+  const bioTab=tabBar.querySelector('[data-p="p-bio"]');
+  const bioPage=document.getElementById('p-bio');
+  const dialog=document.getElementById('bioGate');
+  const form=document.getElementById('bioGateForm');
+  const input=document.getElementById('bioGateWord');
+  const error=document.getElementById('bioGateError');
+  const cancel=document.getElementById('bioGateCancel');
+  let unlocked=false;
+  function closeGate(){dialog.hidden=true;input.value='';error.textContent='';bioTab.focus();}
+  function openGate(){dialog.hidden=false;input.value='';error.textContent='';input.focus();}
+  // Capture the attempt before the original tab handler can switch pages.
+  tabBar.addEventListener('click', e=>{
+    if(!e.target.closest('[data-p="p-bio"]') || unlocked)return;
+    e.preventDefault();e.stopImmediatePropagation();openGate();
+  },true);
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    if(input.value.trim().toLocaleLowerCase('ru')==='мастер'){
+      unlocked=true;bioPage.classList.add('bio-unlocked');closeGate();bioTab.click();
+    }else{
+      error.textContent='Неверное кодовое слово';input.value='';input.focus();
+    }
+  });
+  cancel.addEventListener('click',closeGate);
+  dialog.addEventListener('click',e=>{if(e.target===dialog)closeGate();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.hidden){e.stopPropagation();closeGate();}},true);
+})();
+
 /* Full-size gallery images and approved biography content. */
 const bioViewer=document.getElementById('bioViewer');
 const bioViewerImage=document.getElementById('bioViewerImage');
@@ -2918,7 +2982,7 @@ bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-11-30-kasel-8-3-scrollable-roll-history';
+const BUILD='2026-11-30-kasel-8-4-biography-codeword-gate';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
