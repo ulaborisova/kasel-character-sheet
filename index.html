@@ -955,6 +955,73 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
   #p-char .abil{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(228px,auto)}
   #p-char .ab{min-height:228px}
 }
+
+/* Касель v8: на лицевой стороне только названия навыков, без повторения «Спасбросок».
+   Первая строка по высоте зависит от карточки Ловкость; нижняя выше из-за длинных списков. */
+#p-char .abil{
+  grid-template-rows:max-content max-content;
+  align-items:stretch;
+}
+#p-char .ab{min-height:0;height:100%}
+#p-char .ab:nth-child(-n+3){min-height:183px}
+#p-char .ab:nth-child(n+4){min-height:236px}
+#p-char .ab .ab-skills:empty{display:none}
+/* v8.2: Телосложение не имеет навыков, но сохраняет разделитель и ромбик. */
+#p-char .ab[data-ab="con"] .ab-skills:empty{
+  display:flex;
+  min-height:30px;
+}
+#p-char .ab .ic{bottom:10px}
+@media(max-width:389px){
+  #p-char .abil{grid-template-rows:max-content max-content}
+  #p-char .ab{min-height:0}
+  #p-char .ab:nth-child(-n+3){min-height:181px}
+  #p-char .ab:nth-child(n+4){min-height:244px}
+}
+/* Планшет: два столбца и автоматическая высота каждого ряда. */
+@media(min-width:740px) and (max-width:899px){
+  #p-char .abil{grid-template-rows:none;grid-auto-rows:max-content}
+  #p-char .ab:nth-child(-n+3){min-height:188px}
+  #p-char .ab:nth-child(n+4){min-height:238px}
+}
+@media(min-width:900px){
+  #p-char .abil{grid-template-rows:max-content max-content}
+  #p-char .ab:nth-child(-n+3){min-height:184px}
+  #p-char .ab:nth-child(n+4){min-height:236px}
+}
+/* История бросков — раскрывающийся список, закрытый при первом открытии. */
+.roll-history{border:1px solid var(--line);background:rgba(19,20,39,.88);border-radius:12px;overflow:hidden}
+.roll-history summary{display:flex;align-items:center;gap:8px;padding:12px 14px;cursor:pointer;
+  color:var(--ink);font:600 20px/1.2 'Cormorant Garamond',Georgia,serif;list-style:none}
+.roll-history summary::-webkit-details-marker{display:none}
+.roll-history summary::after{content:'⌄';margin-left:6px;color:var(--gold);font:700 20px/1 sans-serif;transition:transform .2s ease}
+.roll-history[open] summary::after{transform:rotate(180deg)}
+.roll-history summary:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+.roll-history .roll-count{margin-left:auto;color:var(--mute);white-space:nowrap;font:500 13px/1 Alegreya,Georgia,serif}
+.roll-history .log{padding:4px 14px 8px}
+.roll-history .log div{font-size:14px}
+
+/* Касель v8.1 — возвращены видимые полупрозрачные рисунки на карточках. */
+#p-char .ab .ic {
+  opacity: .22;
+  filter: grayscale(.48) sepia(.35) contrast(1.08);
+  -webkit-mask-image: linear-gradient(180deg,transparent 0%,#000 16%);
+  mask-image: linear-gradient(180deg,transparent 0%,#000 16%);
+}
+#p-char .ab:nth-child(-n+3) .ic {
+  width: 74px !important;
+  height: 74px !important;
+  right: 5px;
+  bottom: 6px;
+  opacity: .20;
+}
+#p-char .ab:nth-child(n+4) .ic {
+  width: 78px !important;
+  height: 78px !important;
+  right: 6px;
+  bottom: 7px;
+  opacity: .18;
+}
 </style>
 </head>
 <body>
@@ -990,7 +1057,13 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
 
   <div class="fate" id="fate"></div>
  </div>
- <div class="below"><h2>Последние броски</h2><div class="log" id="log"></div><button class="fairbtn" data-info="fair">🎲 Честность кубика ›</button></div>
+ <div class="below">
+  <details class="roll-history" id="rollHistory">
+    <summary>Последние броски <span class="roll-count" id="rollCount">0 из 15</span></summary>
+    <div class="log" id="log"></div>
+  </details>
+  <button class="fairbtn" data-info="fair">🎲 Честность кубика ›</button>
+</div>
 </section>
 
 <section class="page" id="p-social"><div class="screen">
@@ -1049,7 +1122,7 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
       <div><dt>Реликвия</dt><dd>Сломанный клинок отца, найденный среди вещей, проданных убийцами клана.</dd></div>
     </dl>
     <section class="bio-section"><h3>Внешность</h3>
-      <p>Касель — молодой эльф ростом около 180 см, худощавого, телосложения. Ему около 23 лет на вид, 60 лет эльфийских. У него длинные чёрные волосы, собранные в низкий, слегка растрёпанный пучок, есть широкая седая прядь. Кожа бледная, почти белая, с холодным сероватым оттенком. Глаза очень светлые, блеклого серо-голубоватого цвета. Выражение лица задумчивое, меланхоличное, иногда угрюмое. Одет в тёмное практичное снаряжение следопыта, за спиной носит лук, на поясе — два клинка.</p>
+      <p>Касель — молодой эльф ростом около 180 см, худощавого, телосложения. Ему около 23 лет на вид, 80 лет эльфийских. У него длинные чёрные волосы, собранные в низкий, слегка растрёпанный пучок, есть широкая седая прядь. Кожа бледная, почти белая, с холодным сероватым оттенком. Глаза очень светлые, блеклого серо-голубоватого цвета. Выражение лица задумчивое, меланхоличное, иногда угрюмое. Одет в тёмное практичное снаряжение следопыта, за спиной носит лук, на поясе — два клинка.</p>
     </section>
     <section class="bio-section"><h3>Характер</h3>
       <p>Касель — дисциплинированный, ответственный, немногословный и несколько угрюмый. Наблюдателен, осторожен, серьёзно относится к опасностям и собственным обязанностям. Склонен к меланхолии и некоторой драматичности. Обладает сухим, иногда едким чувством юмора, особенно заметным в общении с младшим братом.</p>
@@ -1561,7 +1634,7 @@ function renderHead(){
 function renderAbil(){
  $('abil').innerHTML=AB.map(([k,n])=>{
   const m=mod(S.ab[k]);
-  const labels=[`<span class="ab-skill save">Спасбросок</span>`,...SK[k].map(([,label])=>`<span class="ab-skill ${label.length>=13&&!label.includes(' ' )?'ab-skill-compact':''}">${label==='Проницательность'?'Проница&shy;тельность':label==='Расследование'?'Расследо&shy;вание':label}</span>`)].join('');
+  const labels=SK[k].map(([,label])=>`<span class="ab-skill ${label.length>=13&&!label.includes(' ' )?'ab-skill-compact':''}">${label==='Проницательность'?'Проница&shy;тельность':label==='Расследование'?'Расследо&shy;вание':label}</span>`).join('');
   return `<button class="ab" data-ab="${k}" aria-label="${n}: ${sg(m)}; навыки и спасбросок" type="button"><div class="sheet"><img class="ic px" src="art/ab-${k}.webp" alt="" aria-hidden="true"><div class="nm"><span class="n ${k==='con'?'n-long':''}">${n}</span><span class="m">${sg(m)}</span></div><div class="ab-skills">${labels}</div></div></button>`
  }).join('');
 }
@@ -1579,7 +1652,7 @@ const COINS=[['pp','платина',['#c9c6d4','#7c7988']],['gp','золото',
 function renderCoins(){}
 function pas(k){const a={perception:'wis',insight:'wis',investigation:'int'}[k];return 10+mod(S.ab[a])+(S.skills[k]?prof()*S.skills[k]:0)}
 function renderSenses(){$('senses').innerHTML=[['perception','Пассивное восприятие'],['insight','Пассивная проницат.'],['investigation','Пассивный анализ']].map(([k,n])=>`<button class="sense" data-info="senses"><b>${pas(k)}</b><span>${n}</span></button>`).join('')}
-function renderLog(){if(S.log.length>7){S.log=S.log.slice(0,7);save()}$('log').innerHTML=S.log.length?S.log.map(l=>`<div><span>${esc(l.l)}</span><b>${l.t}</b></div>`).join(''):'<div><span>Пока ни одного броска</span></div>'}
+function renderLog(){if(S.log.length>15){S.log=S.log.slice(0,15);save()}$('rollCount').textContent=`${S.log.length} из 15`;$('log').innerHTML=S.log.length?S.log.map(l=>`<div><span>${esc(l.l)}</span><b>${l.t}</b></div>`).join(''):'<div><span>Пока ни одного броска</span></div>'}
 function skAb(id){for(const k in SK)if(SK[k].some(x=>x[0]===id))return k}
 function skMod(id){const k=skAb(id);return mod(S.ab[k])+(S.skills[id]?prof()*S.skills[id]:0)}
 function rollSkill(id){const k=skAb(id),[,n,s3]=ABN[k],sk=SK[k].find(x=>x[0]===id),b=[{l:s3,v:mod(S.ab[k])}];if(S.skills[id])b.push({l:S.skills[id]>1?'компетенция':'мастерство',v:prof()*S.skills[id]});d20({label:sk[1],bonus:b,kind:'check',ab:k})}
@@ -1840,7 +1913,7 @@ function useLuck(){
   $('res').classList.add('on');
  });
 }
-function pushLog(l,t){S.log.unshift({l,t});S.log=S.log.slice(0,7);save();renderLog()}
+function pushLog(l,t){S.log.unshift({l,t});S.log=S.log.slice(0,15);save();renderLog()}
 $('roll').addEventListener('click',e=>{
  if(busy)return;
  if(e.target.closest('[data-luck]')){useLuck();return}
@@ -2814,7 +2887,7 @@ bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-11-30-kasel-6-skills-layout';
+const BUILD='2026-11-30-kasel-8-2-constitution-divider';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
