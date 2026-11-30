@@ -998,8 +998,29 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
 .roll-history[open] summary::after{transform:rotate(180deg)}
 .roll-history summary:focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
 .roll-history .roll-count{margin-left:auto;color:var(--mute);white-space:nowrap;font:500 13px/1 Alegreya,Georgia,serif}
-.roll-history .log{padding:4px 14px 8px}
-.roll-history .log div{font-size:14px}
+.roll-history .log{
+  padding:4px 14px 8px;
+  max-height:calc(7 * 46px + 12px);
+  overflow-y:auto;
+  overflow-x:hidden;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(170,185,230,.65) transparent;
+}
+.roll-history .log > div{
+  font-size:14px;
+  min-height:46px;
+  align-items:center;
+}
+.roll-history .log::-webkit-scrollbar{width:5px}
+.roll-history .log::-webkit-scrollbar-thumb{background:rgba(170,185,230,.65);border-radius:8px}
+.roll-history .roll-scroll-hint{
+  margin:0;padding:7px 14px 11px;border-top:1px solid var(--line);
+  color:#b9c6ee;font:500 12px/1.3 Alegreya,Georgia,serif;
+}
+.roll-history .roll-scroll-hint[hidden]{display:none}
 
 /* Касель v8.1 — возвращены видимые полупрозрачные рисунки на карточках. */
 #p-char .ab .ic {
@@ -1059,8 +1080,9 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
  </div>
  <div class="below">
   <details class="roll-history" id="rollHistory">
-    <summary>Последние броски <span class="roll-count" id="rollCount">0 из 15</span></summary>
-    <div class="log" id="log"></div>
+    <summary>Последние броски <span class="roll-count" id="rollCount">Сохранено 0/15</span></summary>
+    <div class="log" id="log" role="region" aria-label="История бросков с прокруткой" tabindex="0"></div>
+    <p class="roll-scroll-hint" id="rollScrollHint" hidden>Листай внутри списка, чтобы увидеть более ранние броски ↓</p>
   </details>
   <button class="fairbtn" data-info="fair">🎲 Честность кубика ›</button>
 </div>
@@ -1652,7 +1674,16 @@ const COINS=[['pp','платина',['#c9c6d4','#7c7988']],['gp','золото',
 function renderCoins(){}
 function pas(k){const a={perception:'wis',insight:'wis',investigation:'int'}[k];return 10+mod(S.ab[a])+(S.skills[k]?prof()*S.skills[k]:0)}
 function renderSenses(){$('senses').innerHTML=[['perception','Пассивное восприятие'],['insight','Пассивная проницат.'],['investigation','Пассивный анализ']].map(([k,n])=>`<button class="sense" data-info="senses"><b>${pas(k)}</b><span>${n}</span></button>`).join('')}
-function renderLog(){if(S.log.length>15){S.log=S.log.slice(0,15);save()}$('rollCount').textContent=`${S.log.length} из 15`;$('log').innerHTML=S.log.length?S.log.map(l=>`<div><span>${esc(l.l)}</span><b>${l.t}</b></div>`).join(''):'<div><span>Пока ни одного броска</span></div>'}
+function renderLog(){
+  if(S.log.length>15){S.log=S.log.slice(0,15);save()}
+  $('rollCount').textContent=`Сохранено ${S.log.length}/15`;
+  const list=$('log');
+  list.innerHTML=S.log.length
+    ?S.log.map(l=>`<div><span>${esc(l.l)}</span><b>${l.t}</b></div>`).join('')
+    :'<div><span>Пока ни одного броска</span></div>';
+  $('rollScrollHint').hidden=S.log.length<=7;
+  list.scrollTop=0;
+}
 function skAb(id){for(const k in SK)if(SK[k].some(x=>x[0]===id))return k}
 function skMod(id){const k=skAb(id);return mod(S.ab[k])+(S.skills[id]?prof()*S.skills[id]:0)}
 function rollSkill(id){const k=skAb(id),[,n,s3]=ABN[k],sk=SK[k].find(x=>x[0]===id),b=[{l:s3,v:mod(S.ab[k])}];if(S.skills[id])b.push({l:S.skills[id]>1?'компетенция':'мастерство',v:prof()*S.skills[id]});d20({label:sk[1],bonus:b,kind:'check',ab:k})}
@@ -2887,7 +2918,7 @@ bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-11-30-kasel-8-2-constitution-divider';
+const BUILD='2026-11-30-kasel-8-3-scrollable-roll-history';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
