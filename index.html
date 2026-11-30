@@ -855,6 +855,106 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
  #p-char .screen{min-height:0}
  #p-char .abil{grid-template-rows:repeat(2,minmax(194px,auto))}
 }
+
+/* Касель v7 — переоформление только шести карточек характеристик.
+   Все изображения берутся из исходной папки art; новых файлов нет. */
+#p-char .abil{gap:9px;grid-template-rows:repeat(2,minmax(242px,auto));align-items:stretch}
+#p-char .ab{min-height:242px;filter:drop-shadow(0 3px 6px rgba(0,0,0,.43))}
+#p-char .ab .sheet{
+  position:relative;isolation:isolate;
+  flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:flex-start;
+  padding:13px 9px 12px;
+  border:1px solid rgba(114,75,43,.64);
+  clip-path:polygon(5% 0,95% 0,100% 4%,100% 96%,95% 100%,5% 100%,0 96%,0 4%);
+  background:
+   radial-gradient(95% 48% at 48% 0%,rgba(255,253,240,.83),transparent 100%),
+   linear-gradient(160deg,#eee1c9 0%,#e4d1ad 55%,#d6bf97 100%);
+}
+#p-char .ab:nth-child(2n) .sheet,#p-char .ab:nth-child(3n) .sheet{transform:none}
+#p-char .ab .sheet::before{
+  content:'';position:absolute;inset:5px;
+  border:1px solid rgba(130,88,52,.50);border-radius:3px;
+  pointer-events:none;z-index:0;
+}
+#p-char .ab .sheet::after{
+  content:'';position:absolute;top:4px;left:calc(50% - 3px);
+  width:6px;height:6px;transform:rotate(45deg);
+  border:1px solid #86552c;background:#dfc49e;
+  box-shadow:0 0 0 2px rgba(246,230,202,.85);
+  pointer-events:none;z-index:0;
+}
+#p-char .ab .nm{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  gap:5px;min-height:64px;margin:4px 0 0;
+  text-align:center;white-space:normal;z-index:2;
+}
+#p-char .ab .n{
+  width:100%;font:700 clamp(17px,4.5vw,21px)/1.05 'Cormorant Garamond',Georgia,serif;
+  letter-spacing:-.012em;color:#342018;
+}
+#p-char .ab .n.n-long{
+  font:700 clamp(14px,3.85vw,17px)/1.1 'Cormorant Garamond',Georgia,serif;
+  letter-spacing:-.035em;
+}
+#p-char .ab .m{
+  min-width:52px;min-height:30px;padding:3px 10px 2px;
+  border:1px solid rgba(195,157,121,.92);border-radius:8px;
+  background:linear-gradient(165deg,#5b3b42 0%,#48303a 55%,#322633 100%);
+  box-shadow:inset 0 1px 0 rgba(255,246,235,.20),0 2px 2px rgba(96,54,44,.17);
+  color:#fff0de;font:700 25px/1 'Cormorant Garamond',Georgia,serif;
+  text-align:center;
+}
+#p-char .ab .ab-skills{
+  display:flex;flex-direction:column;align-items:stretch;gap:3px;
+  margin-top:10px;padding-top:12px;width:100%;
+  border-top:1px solid rgba(120,78,47,.65);
+  position:relative;z-index:2;
+}
+#p-char .ab .ab-skills::before{
+  content:'';position:absolute;top:-4px;left:calc(50% - 3px);
+  width:6px;height:6px;transform:rotate(45deg);
+  border:1px solid rgba(120,78,47,.72);background:#dcc39a;
+}
+#p-char .ab .ab-skill,
+#p-char .ab .ab-skill.ab-skill-compact{
+  display:block;position:relative;max-width:100%;padding-left:10px;
+  margin:0;border:0;letter-spacing:-.005em;
+  font:600 clamp(13px,3.5vw,15px)/1.17 'Alegreya',Georgia,serif;
+  color:#33241d;text-align:left;overflow-wrap:normal;word-break:normal;
+}
+#p-char .ab .ab-skill::before{
+  content:'';position:absolute;left:1px;top:.48em;
+  width:5px;height:5px;background:#9a7350;
+  transform:rotate(45deg);opacity:.86;
+}
+#p-char .ab .ab-skill.save{color:#6c4b36;font-weight:700;padding-bottom:2px}
+#p-char .ab .ic{
+  position:absolute;top:auto;left:auto;right:7px;bottom:9px;
+  transform:none;width:78px!important;height:78px!important;
+  max-width:65%;opacity:.10;filter:grayscale(.58) sepia(.55);
+  pointer-events:none;z-index:1;
+  mask-image:linear-gradient(180deg,transparent 0%,#000 37%);
+}
+#p-char .ab:focus-visible{outline:2px solid #d4b18a;outline-offset:3px}
+@media(max-width:389px){
+  #p-char .abil{gap:6px;grid-template-rows:repeat(2,minmax(251px,auto))}
+  #p-char .ab{min-height:251px}
+  #p-char .ab .sheet{padding:13px 7px 10px}
+  #p-char .ab .ab-skill,#p-char .ab .ab-skill.ab-skill-compact{font-size:13px;line-height:1.16}
+  #p-char .ab .ic{width:72px!important;height:72px!important}
+}
+@media(max-width:339px){
+  #p-char .ab .ab-skill,#p-char .ab .ab-skill.ab-skill-compact{font-size:12px;letter-spacing:-.015em;padding-left:8px}
+}
+@media(min-width:740px){
+  #p-char .abil{grid-template-rows:repeat(2,minmax(242px,auto))}
+  #p-char .ab{min-height:242px}
+}
+/* На узком планшетном экране основная колонка уже телефонной — два столбца удобнее. */
+@media(min-width:740px) and (max-width:899px){
+  #p-char .abil{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:minmax(228px,auto)}
+  #p-char .ab{min-height:228px}
+}
 </style>
 </head>
 <body>
@@ -1461,7 +1561,7 @@ function renderHead(){
 function renderAbil(){
  $('abil').innerHTML=AB.map(([k,n])=>{
   const m=mod(S.ab[k]);
-  const labels=[`<span class="ab-skill save">Спасбросок</span>`,...SK[k].map(([,label])=>`<span class="ab-skill ${label.length>=13&&!label.includes(' ' )?'ab-skill-compact':''}">${label}</span>`)].join('');
+  const labels=[`<span class="ab-skill save">Спасбросок</span>`,...SK[k].map(([,label])=>`<span class="ab-skill ${label.length>=13&&!label.includes(' ' )?'ab-skill-compact':''}">${label==='Проницательность'?'Проница&shy;тельность':label==='Расследование'?'Расследо&shy;вание':label}</span>`)].join('');
   return `<button class="ab" data-ab="${k}" aria-label="${n}: ${sg(m)}; навыки и спасбросок" type="button"><div class="sheet"><img class="ic px" src="art/ab-${k}.webp" alt="" aria-hidden="true"><div class="nm"><span class="n ${k==='con'?'n-long':''}">${n}</span><span class="m">${sg(m)}</span></div><div class="ab-skills">${labels}</div></div></button>`
  }).join('');
 }
