@@ -386,6 +386,12 @@ h1,h2,h3{font-family:"Cormorant Garamond",serif;font-weight:600;line-height:1;ma
 .res .br{color:var(--paper);font-size:15px;margin-top:4px}
 .res .br b{color:#fff}
 .res .crit{font:600 22px "Cormorant Garamond",serif;margin-top:6px}
+/* Домашнее правило: крит удваивает готовую сумму, а не число костей. */
+.res .crit-mult{color:var(--gold2);font:700 40px/1 "Cormorant Garamond",serif;margin:4px 0 2px;text-shadow:0 0 16px rgba(246,213,142,.45)}
+.res .crit-formula{color:var(--paper);font-size:16px;line-height:1.35;margin:5px 0 0}
+.res .crit-caption{color:var(--mute);font-size:13px;margin-top:3px}
+.res .crit-total{font-size:64px}
+@media(max-height:600px){.res .crit-mult{font-size:32px}.res .crit-total{font-size:48px}.res .crit-caption{display:none}}
 .res .acts{display:flex;justify-content:center;gap:8px;margin-top:14px;flex-wrap:wrap}
 .res .acts button{border:1px solid rgba(233,189,108,.5);color:var(--gold2);border-radius:999px;padding:9px 16px;font-size:15px;background:rgba(233,189,108,.08)}
 .res .pick{display:flex;justify-content:center;gap:10px;margin-top:12px}
@@ -1816,13 +1822,15 @@ function dice(spec){
  let rolls,faces;
  if(spec.s===100){const v=r(100);rolls=[v];faces=[{s:10,v:String(Math.floor((v%100)/10)*10).padStart(2,'0')},{s:10,v:String(v%10)}]}
  else{rolls=Array.from({length:spec.n},()=>r(spec.s));faces=rolls.map(v=>({s:spec.s,v:String(v)}));for(const g of spec.extra||[]){for(let i=0;i<g.n;i++){const v=r(g.s);rolls.push(v);faces.push({s:g.s,v:String(v)})}}}
- const sum=rolls.reduce((a,b)=>a+b,0),total=Math.max(spec.min??-99,sum+(spec.k||0));
+ const sum=rolls.reduce((a,b)=>a+b,0),baseTotal=Math.max(spec.min??-99,sum+(spec.k||0)),total=baseTotal*(spec.criticalDamage?2:1);
  cur={dice:true};
  throwMany(faces,()=>{
   const mx=Math.max(...rolls),mn=Math.min(...rolls);
   const br=spec.s===100?`к100: десятки <b>${faces[0].v}</b> и единицы <b>${faces[1].v}</b>`:`${spec.n}к${spec.s}${spec.n>1?`<div class="chips">${rolls.map(v=>`<span class="${v===spec.s?'mx':v===1?'mn':''}">${v}</span>`).join('')}</div>`:`: <b>${rolls[0]}</b>`}${spec.k?`<div>${spec.n>1?'сумма '+sum:''} ${spec.k>0?'+':'−'} ${Math.abs(spec.k)} ${spec.kl||''}</div>`:''}`;
   const mixed=spec.extra?.length?`<div class="br">${faces.map(f=>`к${f.s}: <b>${f.v}</b>`).join(' · ')}${spec.k?' '+sg(spec.k):''}</div>`:'';
-  const res=$('res');res.innerHTML=`<div class="lbl">${esc(spec.label)}</div><div class="tot">${total}</div>${mixed||`<div class="br">${br}</div>`}${spec.after?spec.after(total):''}<div class="hint">нажми, чтобы закрыть</div>`;
+  const res=$('res');
+  const criticalResult=spec.criticalDamage?`<div class="crit-formula">${spec.n}к${spec.s}${(spec.extra||[]).map(g=>` + ${g.n}к${g.s}`).join('')}${spec.k?' '+sg(spec.k):''}: (${rolls.join(' + ')}${spec.k?' '+sg(spec.k):''}) = <b>${baseTotal}</b></div><div class="crit-mult">×2</div><div class="tot gold crit-total">${total}</div><div class="crit-caption">Критический урон · ${baseTotal} × 2 = ${total}</div>`:'';
+  res.innerHTML=`<div class="lbl">${esc(spec.label)}</div>${criticalResult||`<div class="tot">${total}</div>${mixed||`<div class="br">${br}</div>`}`}${spec.after?spec.after(total):''}<div class="hint">нажми, чтобы закрыть</div>`;
   res.classList.add('on');pushLog(spec.label,total);
  },spec.fx);
 }
@@ -1993,7 +2001,7 @@ function showRes(){
 function twBtn(){return twinPend?`<button data-twin style="background:linear-gradient(90deg,rgba(165,124,255,.35),rgba(233,189,108,.35));border-color:var(--gold2)">Удвоенное: атака по второй цели</button>`:''}
 function metaShow(n,mt){const res=$('res');cur={dice:true};$('roll').classList.add('on');res.innerHTML=`<div class="lbl">${esc(n)}</div><div class="tot" style="font-size:34px;color:var(--gold2)">${esc(mt.split(':')[0])}</div><div class="br">${esc(mt.split(': ')[1]||'')}</div><div class="hint">нажми, чтобы закрыть</div>`;res.classList.add('on')}
 function resExtra(die){const sp=cur.spec;let h=sp.after?sp.after(die):'';
- if(sp.dmg){const g=sp.dmg,crit=die===20,n=crit?g.dn*2:g.dn;h+=`<div class="acts">${die===1?'':`<button class="red" data-dmg="${n}">${crit?'Крит! ':''}Попал: урон ${n}к${g.ds}${(g.extra||[]).map(x=>` + ${x.n*(crit?2:1)}к${x.s}`).join('')}${g.k?sg(g.k):''}</button>`}${twBtn()}</div>`}
+ if(sp.dmg){const g=sp.dmg,crit=die===20,formula=`${g.dn}к${g.ds}${(g.extra||[]).map(x=>` + ${x.n}к${x.s}`).join('')}${g.k?' '+sg(g.k):''}`;h+=`<div class="acts">${die===1?'':`<button class="red" data-dmg="${g.dn}" data-critical="${crit?'1':'0'}">${crit?'Крит! Урон: ('+formula+') ×2':'Попал: урон '+formula}</button>`}${twBtn()}</div>`}
  return h}
 function useLuck(){
  if(!cur||cur.dice||busy)return;S.luck.used++;save();renderFate();renderFight();
@@ -2010,7 +2018,7 @@ $('roll').addEventListener('click',e=>{
  if(busy)return;
  if(e.target.closest('[data-luck]')){useLuck();return}
  const p=e.target.closest('[data-pick]');if(p){const v=+p.dataset.pick+cur.bonus;cur.final=+p.dataset.pick;S.log[0]={l:cur.spec.label+' (Везунчик)',t:v};save();$('res').innerHTML=`<div class="lbl">${esc(cur.spec.label)}</div><div class="tot">${v}</div><div class="br">оставлен кубик <b>${p.dataset.pick}</b></div>${resExtra(cur.final)}<div class="hint">нажми, чтобы закрыть</div>`;vib(15);return}
- const dm=e.target.closest('[data-dmg]');if(dm){const g=cur.spec.dmg,n=+dm.dataset.dmg;lastPt={x:e.clientX,y:e.clientY};vib([20,30,40]);dice({label:`${g.n}: урон`,n,s:g.ds,extra:(g.extra||[]).map(x=>({...x,n:x.n*(n>g.dn?2:1)})),k:g.k,kl:g.kl,min:0,fx:g.fx,after:()=>`<div class="br">${g.t}${(g.extra||[]).map(x=>' · '+x.t).join('')}${n>g.dn?' · критическое попадание, кубиков вдвое':''}</div>${twinPend?`<div class="acts">${twBtn()}</div>`:''}`});return}
+ const dm=e.target.closest('[data-dmg]');if(dm){const g=cur.spec.dmg,criticalDamage=dm.dataset.critical==='1';lastPt={x:e.clientX,y:e.clientY};vib([20,30,40]);dice({label:`${g.n}: урон`,n:g.dn,s:g.ds,extra:g.extra||[],k:g.k,kl:g.kl,min:0,fx:g.fx,criticalDamage,after:()=>`<div class="br">${g.t}${(g.extra||[]).map(x=>' · '+x.t).join('')}</div>${twinPend?`<div class="acts">${twBtn()}</div>`:''}`});return}
  if(e.target.closest('[data-twin]')){const t=twinPend;twinPend=null;if(!t)return;lastPt={x:e.clientX,y:e.clientY};vib([15,30,40]);const sp=atkSpec(t.k,t.c);sp.label=sp.label.replace(': атака',': вторая цель')+' · Удвоенное';busy=false;return d20(sp)}
  if(e.target.closest('[data-surge]')){lastPt={x:e.clientX,y:e.clientY};vib([30,20,60]);surgeTable();return}
  if(e.target.closest('.res button'))return;
@@ -2892,7 +2900,7 @@ Object.keys(SRC).forEach(k=>delete SRC[k]);
 // only the exact approved 2nd-level features; no third-level mechanical presets
 INFO.kasel_profile=()=>({t:'Касель',sub:'Шадар-кай · следопыт 2 уровня',body:'<p>Утверждённый мастером лист — основа всех показателей. Особенности Сумрачного охотника следующих уровней будут добавлены после повышения.</p>',acts:''});
 INFO.kasel_mark=()=>({t:'Предпочтительный противник',sub:`использований ${S.favored.max-S.favored.used} из ${S.favored.max}`,body:`<p>При попадании можешь отметить существо как избранного врага на 1 минуту (концентрация). Первый раз за каждый свой ход, попадая по отмеченной цели, добавляешь <b>1к4 урона того же типа</b>. Применений: бонус мастерства за продолжительный отдых.</p><p>Отметка конкурирует с концентрацией на «Опутывании».</p>`,acts:`<button data-act="favUse" ${S.favored.used>=S.favored.max?'disabled':''}>Отметить цель · 1 использование</button>${S.conc==='favored'?'<button class="ghost" data-info="kasel_favdamage">Бросить урон метки ›</button><button class="ghost" data-act="concEnd">Снять метку / концентрацию</button>':''}`});
-INFO.kasel_favdamage=()=>({t:'Дополнительный урон метки',sub:'1 раз в свой ход при попадании',body:'<p>По отмеченной цели первое попадание за ход наносит дополнительный урон <b>1к4</b> того же типа. Отметку необходимо поддерживать концентрацией.</p>',acts:`<button data-act="favDamage" ${S.conc==='favored'?'':'disabled'}>Бросить дополнительный урон 1к4</button>`});
+INFO.kasel_favdamage=()=>({t:'Дополнительный урон метки',sub:'1 раз в свой ход при попадании',body:'<p>По отмеченной цели первое попадание за ход наносит дополнительный урон <b>1к4</b> того же типа. Отметку необходимо поддерживать концентрацией.</p>',acts:`<button data-act="favDamage" ${S.conc==='favored'?'':'disabled'}>Бросить дополнительный урон 1к4</button><button class="ghost" data-act="favDamageCrit" ${S.conc==='favored'?'':'disabled'}>При крите: 1к4 ×2</button>`});
 INFO.kasel_blessing=()=>({t:'Благословение Королевы воронов',sub:`использований ${S.blessing.max-S.blessing.used} из ${S.blessing.max}`,body:'<p>Бонусным действием телепортируешься на расстояние до 30 футов в видимую свободную точку. Использований столько, каков бонус мастерства; восстанавливаются после продолжительного отдыха.</p><p>Дополнительное сопротивление всему урону появляется начиная с 3 уровня и сейчас не действует.</p>',acts:`<button data-act="blessUse" ${S.blessing.used>=S.blessing.max?'disabled':''}>Телепортироваться · потратить использование</button>`});
 INFO.kasel_twoweapon=()=>({t:'Сражение двумя оружиями',sub:'стиль боя · из PDF',body:'<p>При атаке вторым лёгким клинком бонусным действием добавляется модификатор Ловкости <b>+2</b> к урону, как и у основной атаки.</p>',acts:`<button data-act="atk:offhand">Атака вторым клинком · к20 +4</button>`});
 INFO.kasel_canny=()=>({t:'Искусный исследователь — Хитрец',sub:'1 уровень · уже учтено',body:'<p>В листе указана компетенция во Восприятии (+6 всего), а также языки Бездны и Небесный. Особенности 6-го и 10-го уровней в боевую механику не добавлены.</p>',acts:''});
@@ -2904,7 +2912,7 @@ INFO.senses=()=>({t:'Чутьё Каселя',sub:'пассивные прове
 INFO.conc=()=>{const c=mod(S.ab.con)+(S.saves.con?prof():0);return{t:'Концентрация',sub:S.conc?S.conc==='favored'?'Предпочтительный противник':SPELLS[S.conc]?.n:'не поддерживается',body:`<p>На одном эффекте концентрации одновременно. При получении урона: спасбросок Телосложения <b>${c>=0?'+':''}${c}</b>, Сл 10 или половина урона (что выше).</p>`,acts:`<button data-act="concSave">Спасбросок концентрации</button>${S.conc?'<button class="ghost" data-act="concEnd">Прервать концентрацию</button>':''}`}};
 INFO.slots=()=>({t:'Ячейки 1-го круга',sub:`осталось ${slotsLeft()} из ${slotsTot()}`,body:'<p>Две ячейки заклинаний первого круга по утверждённому PDF. Ячейки восполняются после долгого отдыха.</p>',acts:`<button data-act="slotBack" ${S.slots.used?'':'disabled'}>Вернуть одну потраченную ячейку</button>`});
 INFO.sp_entangle=()=>{const p=SPELLS.entangle;return{t:p.n,sub:p.meta,body:p.d(),acts:`<button data-act="cast:entangle" ${slotsLeft()?'':'disabled'}>Сотворить · ячейка 1 круга (${slotsLeft()})</button>${S.conc==='entangle'?'<button class="ghost" data-act="concEnd">Прекратить концентрацию</button>':''}`}};
-INFO.sp_absorb_elements=()=>{const p=SPELLS.absorb_elements;return{t:p.n,sub:p.meta,body:p.d(),acts:`<button data-act="cast:absorb_elements" ${slotsLeft()?'':'disabled'}>Использовать реакцию · ячейка 1 круга (${slotsLeft()})</button><button data-act="absorbRoll">Бросить добавочный урон 1к6</button>`}};
+INFO.sp_absorb_elements=()=>{const p=SPELLS.absorb_elements;return{t:p.n,sub:p.meta,body:p.d(),acts:`<button data-act="cast:absorb_elements" ${slotsLeft()?'':'disabled'}>Использовать реакцию · ячейка 1 круга (${slotsLeft()})</button><button data-act="absorbRoll">Бросить добавочный урон 1к6</button><button class="ghost" data-act="absorbRollCrit">При крите: 1к6 ×2</button>`}};
 INFO.death=(()=>{const orig=INFO.death;return()=>{const d=orig();d.body=d.body.replaceAll('Филипп','Касель');return d}})();
 INFO.insp=(()=>{const orig=INFO.insp;return()=>{const d=orig();d.body=d.body.replaceAll('Филипп','Касель');return d}})();
 // Reinstate editable ranger attacks while preserving source dice + crit effects.
@@ -2952,11 +2960,11 @@ if(TEST)document.body.classList.add('kasel-test-profile');
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-info],[data-act]');if(!b)return;const old=b.dataset.info||b.dataset.act||'';if(['flex','surge','chaos','meta','bend','shield','sp_shield'].includes(old)||/^(?:pt2slot|slot2pt|chaos|surge|arm:|bend$|luck)/.test(old)){e.preventDefault();e.stopImmediatePropagation();}},true);
 // action capture for ranger-specific spendable resources.
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!['favUse','blessUse','absorbRoll','favDamage','kaselTest'].includes(a))return;e.preventDefault();e.stopImmediatePropagation();
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!['favUse','blessUse','absorbRoll','absorbRollCrit','favDamage','favDamageCrit','kaselTest'].includes(a))return;e.preventDefault();e.stopImmediatePropagation();
  if(a==='kaselTest'){toggleTest();return;}
  if(a==='favUse'&&S.favored.used<S.favored.max){S.favored.used++;S.conc='favored'}
  if(a==='blessUse'&&S.blessing.used<S.blessing.max){S.blessing.used++;if(isL3())S.ravenResistance=true;}
- save();renderAll();closeDrawer();if(a==='absorbRoll')dice({label:'Поглощение стихий: дополнительный урон',n:1,s:6,b:0});else if(a==='favDamage')dice({label:'Предпочтительный противник: дополнительный урон',n:1,s:4,b:0});else vib([15,30,15]);},true);
+ save();renderAll();closeDrawer();if(a==='absorbRoll'||a==='absorbRollCrit')dice({label:'Поглощение стихий: дополнительный урон',n:1,s:6,b:0,criticalDamage:a==='absorbRollCrit'});else if(a==='favDamage'||a==='favDamageCrit')dice({label:'Предпочтительный противник: дополнительный урон',n:1,s:4,b:0,criticalDamage:a==='favDamageCrit'});else vib([15,30,15]);},true);
 // reset ranger resources after original long-rest action
 const oldAct=act;act=function(a){oldAct(a);if(a==='atk:bow'&&S.items.arrows&&S.items.arrows.q>0){S.items.arrows.q--;save();renderInv();}if(a==='longRest'){S.favored.used=0;S.blessing.used=0;save();renderAll()} };
 // ensure concentration display and fade of next-level placeholders
@@ -3081,7 +3089,7 @@ bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-12-09-kasel-9-2-colored-diamonds';
+const BUILD='2026-12-14-kasel-9-3-critical-total-x2';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
