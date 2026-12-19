@@ -1080,6 +1080,12 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
 .awareness-card{display:block;grid-column:1/-1;width:100%;border:1px dashed #b5a37e;background:rgba(139,113,70,.13);padding:9px 10px;text-align:left}.awareness-card b,.awareness-card small{white-space:normal!important;display:block!important;color:#e4d2af}.awareness-card small{font-size:12px;margin-top:4px}.spell-feature-head{margin:14px 0 8px}
 #p-fight .screen{overflow-y:auto!important;overscroll-behavior:contain;min-height:0;gap:8px}#p-fight .screen>*{flex-shrink:0}#p-fight .smh{display:flex!important}#p-fight .fgrid{overflow:visible;grid-auto-rows:auto}#p-fight .fgrid .atk .dm{white-space:normal!important;overflow:visible!important;line-height:1.2}#p-fight .fgrid .atk b{white-space:normal;overflow-wrap:anywhere}#p-fight .fres4{flex-wrap:wrap}#p-fight .fres4 .fc .t{white-space:normal}
 
+/* A reminder is visible only while an unresolved Concentration check exists. */
+.conc-reminder{flex:none;width:100%;min-height:36px;padding:8px 11px;border:1px solid rgba(235,173,106,.65);background:rgba(139,80,27,.2);border-radius:10px;color:var(--gold2);font-size:13px;font-weight:700;text-align:left;line-height:1.35}
+.conc-reminder[hidden]{display:none!important}
+#fRes [data-info="conc"].conc-pending{border-color:var(--gold2)}
+.conc-result-ok{color:#9fdfad;font-weight:700}
+.conc-result-fail{color:var(--red2);font-weight:700}
 </style>
 </head>
 <body>
@@ -1102,6 +1108,7 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
     <button class="tok" id="initTok"><div class="k">Иниц.</div><div class="v" id="initV"></div></button>
   </div>
 
+  <button class="conc-reminder" data-info="conc" id="concReminderMain" hidden></button>
   <div class="senses" id="senses"></div>
 
   <div class="mode" id="mode">
@@ -1143,6 +1150,7 @@ body{background:radial-gradient(ellipse at 75% 5%,#22234c 0%,#121326 50%,#080b15
 <section class="page" id="p-fight"><div class="screen">
   <div class="shead"><img class="px" src="art/ab-dex.webp" alt=""><div><h1>Бой</h1><div class="cls" id="fSub"></div></div><button class="turnq" data-info="turn">как устроен ход ›</button></div>
   <div class="fvit" id="fVit"></div>
+  <button class="conc-reminder" data-info="conc" id="concReminderFight" hidden></button>
   <div class="mode" id="mode3">
     <button data-m="norm" class="on">Обычный</button>
     <button data-m="adv">Преимущество</button>
@@ -1683,14 +1691,14 @@ let activeProfile=readProfile(NEWKEY);if(!validProfile(activeProfile)){
  activeProfile=structuredClone(oldProfile);activeProfile.level=3;const gain=6+Math.floor((activeProfile.ab.con-10)/2);
  activeProfile.hp.max+=gain;if(activeProfile.hp.cur>0)activeProfile.hp.cur=Math.min(activeProfile.hp.max,activeProfile.hp.cur+gain);
  activeProfile.slots={max:3,used:Math.min(2,activeProfile.slots?.used||0),extra:0};
- activeProfile.known=['entangle','absorb_elements','zephyr_strike','disguise_self'];
- activeProfile.fSpellShow=[...new Set([...(activeProfile.fSpellShow||['entangle','absorb_elements']),'zephyr_strike'])];
+ activeProfile.known=['entangle','hail_of_thorns','zephyr_strike','disguise_self'];
+ activeProfile.fSpellShow=[...new Set([...(activeProfile.fSpellShow||['entangle','absorb_elements']).map(k=>k==='absorb_elements'?'hail_of_thorns':k),'zephyr_strike'])];
  activeProfile.smagShow=[...new Set([...(activeProfile.smagShow||['entangle']),'disguise_self'])];
  writeProfile(NEWKEY,activeProfile);
 }
 const SKEY=ARCHIVE?ARCHKEY:NEWKEY;
 let S=structuredClone(ARCHIVE?oldProfile:activeProfile);
-if(!S.cond)S.cond={};if(!S.condShow)S.condShow=COND_MAIN.slice();if(S.exh==null)S.exh=0;if(!S.slots)S.slots={max:2,used:0};if(S.conc===undefined)S.conc=null;if(!S.spt)S.spt={max:0,used:0};if(S.slots.extra==null)S.slots.extra=0;if(!S.death)S.death={s:0,f:0};if(!S.orbT)S.orbT='огонь';if(S.shieldOn==null)S.shieldOn=0;if(!S.fSpellShow)S.fSpellShow=['entangle','absorb_elements'];if(!S.inv)S.inv=[];if(!S.sItemShow)S.sItemShow=[];if(!S.fItemShow)S.fItemShow=[];if(!S.smagShow)S.smagShow=['entangle'];S.smagShow=S.smagShow.slice(0,8);
+if(!S.cond)S.cond={};if(!S.condShow)S.condShow=COND_MAIN.slice();if(S.exh==null)S.exh=0;if(!S.slots)S.slots={max:2,used:0};if(S.conc===undefined)S.conc=null;S.concChecks=S.conc&&Array.isArray(S.concChecks)?S.concChecks.filter(n=>Number.isSafeInteger(n)&&n>0):[];if(!S.spt)S.spt={max:0,used:0};if(S.slots.extra==null)S.slots.extra=0;if(!S.death)S.death={s:0,f:0};if(!S.orbT)S.orbT='огонь';if(S.shieldOn==null)S.shieldOn=0;if(!S.fSpellShow)S.fSpellShow=['entangle','absorb_elements'];if(!S.inv)S.inv=[];if(!S.sItemShow)S.sItemShow=[];if(!S.fItemShow)S.fItemShow=[];if(!S.smagShow)S.smagShow=['entangle'];S.smagShow=S.smagShow.slice(0,8);
 if(!S.items){S.items=structuredClone(KIT);if(!S.fItemShow.length)S.fItemShow=['holy','oil'];if(!S.sItemShow.length)S.sItemShow=['symbol','trinket']}
 syncItems();
 const save=()=>{if(!ARCHIVE)writeProfile(SKEY,S)};
@@ -1992,15 +2000,16 @@ function dust(x,y,gold){const ov=$('roll');for(let i=0;i<(gold?28:14);i++){const
 function showRes(){
  const {spec,m,used,other,bonus}=cur,res=$('res'),total=used+bonus;
  const br=`к20 <b>${used}</b>`+(other!=null?` <span style="opacity:.6">(второй ${other}: ${m==='adv'?'преимущество':'помеха'})</span>`:'')+spec.bonus.filter(x=>x.v).map(x=>` ${x.v>=0?'+':'−'} ${Math.abs(x.v)} ${x.l}`).join('');
- const crit=used===20?'<div class="crit" style="color:var(--gold2)">Природная двадцатка!</div>':used===1?'<div class="crit" style="color:var(--red2)">Природная единица…</div>':'';
+ const crit=spec.concentrationSave?'':used===20?'<div class="crit" style="color:var(--gold2)">Природная двадцатка!</div>':used===1?'<div class="crit" style="color:var(--red2)">Природная единица…</div>':'';
  const luckLeft=S.luck.max-S.luck.used;
  res.innerHTML=`<div class="lbl">${esc(spec.label)}${spec.note?` · ${spec.note}`:''}</div><div class="tot">${total}</div><div class="br">${br}</div>${crit}
   ${spec.label==='Инициатива'?`<div class="roll-explain">Бонус инициативы ${sg(initBonus())}: ${initParts().map(x=>x.l+' '+sg(x.v)).join(' · ')}<br>Итог = к20 ${sg(initBonus())}</div>`:''}${resExtra(used)}<div class="acts">${luckLeft&&!spec.noLuck?`<button data-luck>🍀 Везунчик: ещё к20 (осталось ${luckLeft})</button>`:''}</div><div class="hint">нажми мимо, чтобы закрыть</div>`;
- cur.final=used;res.classList.add('on');pushLog(spec.label,total);skillFx(spec,used);
+ cur.final=used;res.classList.add('on');pushLog(spec.label,total);if(spec.onResult&&!cur.done){cur.done=1;spec.onResult(used,total)}skillFx(spec,used);
 }
 function twBtn(){return twinPend?`<button data-twin style="background:linear-gradient(90deg,rgba(165,124,255,.35),rgba(233,189,108,.35));border-color:var(--gold2)">Удвоенное: атака по второй цели</button>`:''}
 function metaShow(n,mt){const res=$('res');cur={dice:true};$('roll').classList.add('on');res.innerHTML=`<div class="lbl">${esc(n)}</div><div class="tot" style="font-size:34px;color:var(--gold2)">${esc(mt.split(':')[0])}</div><div class="br">${esc(mt.split(': ')[1]||'')}</div><div class="hint">нажми, чтобы закрыть</div>`;res.classList.add('on')}
 function resExtra(die){const sp=cur.spec;let h=sp.after?sp.after(die):'';
+ if(sp.rangedWeapon&&isL3()&&S.conc==='hail_of_thorns')h+='<div class="br">Град шипов: сработает при подтверждении попадания</div>';
  if(sp.dmg){const g=sp.dmg,crit=die===20,formula=`${g.dn}к${g.ds}${(g.extra||[]).map(x=>` + ${x.n}к${x.s}`).join('')}${g.k?' '+sg(g.k):''}`;h+=`<div class="acts">${die===1?'':`<button class="red" data-dmg="${g.dn}" data-critical="${crit?'1':'0'}">${crit?'Крит! Урон: ('+formula+') ×2':'Попал: урон '+formula}</button>`}${twBtn()}</div>`}
  return h}
 function useLuck(){
@@ -2016,9 +2025,11 @@ function useLuck(){
 function pushLog(l,t){S.log.unshift({l,t});S.log=S.log.slice(0,15);save();renderLog()}
 $('roll').addEventListener('click',e=>{
  if(busy)return;
+ if(e.target.closest('[data-conc-next]')){rollConcentration();return}
+ if(e.target.closest('[data-hail-roll]')){rollHailDamage();return}
  if(e.target.closest('[data-luck]')){useLuck();return}
  const p=e.target.closest('[data-pick]');if(p){const v=+p.dataset.pick+cur.bonus;cur.final=+p.dataset.pick;S.log[0]={l:cur.spec.label+' (Везунчик)',t:v};save();$('res').innerHTML=`<div class="lbl">${esc(cur.spec.label)}</div><div class="tot">${v}</div><div class="br">оставлен кубик <b>${p.dataset.pick}</b></div>${resExtra(cur.final)}<div class="hint">нажми, чтобы закрыть</div>`;vib(15);return}
- const dm=e.target.closest('[data-dmg]');if(dm){const g=cur.spec.dmg,criticalDamage=dm.dataset.critical==='1';lastPt={x:e.clientX,y:e.clientY};vib([20,30,40]);dice({label:`${g.n}: урон`,n:g.dn,s:g.ds,extra:g.extra||[],k:g.k,kl:g.kl,min:0,fx:g.fx,criticalDamage,after:()=>`<div class="br">${g.t}${(g.extra||[]).map(x=>' · '+x.t).join('')}</div>${twinPend?`<div class="acts">${twBtn()}</div>`:''}`});return}
+ const dm=e.target.closest('[data-dmg]');if(dm){const g=cur.spec.dmg,criticalDamage=dm.dataset.critical==='1',hailTriggered=isL3()&&cur.spec.rangedWeapon&&S.conc==='hail_of_thorns';if(hailTriggered){S.hailPending=criticalDamage?2:1;setConcentration(null);save();renderFight()}lastPt={x:e.clientX,y:e.clientY};vib([20,30,40]);dice({label:`${g.n}: урон`,n:g.dn,s:g.ds,extra:g.extra||[],k:g.k,kl:g.kl,min:0,fx:g.fx,criticalDamage,after:()=>`<div class="br">${g.t}${(g.extra||[]).map(x=>' · '+x.t).join('')}</div>${twinPend?`<div class="acts">${twBtn()}</div>`:''}${hailTriggered?`<div class="acts"><button class="red" data-hail-roll>Град шипов: ${criticalDamage?'1к10 ×2':'1к10'}</button></div>`:''}`});return}
  if(e.target.closest('[data-twin]')){const t=twinPend;twinPend=null;if(!t)return;lastPt={x:e.clientX,y:e.clientY};vib([15,30,40]);const sp=atkSpec(t.k,t.c);sp.label=sp.label.replace(': атака',': вторая цель')+' · Удвоенное';busy=false;return d20(sp)}
  if(e.target.closest('[data-surge]')){lastPt={x:e.clientX,y:e.clientY};vib([30,20,60]);surgeTable();return}
  if(e.target.closest('.res button'))return;
@@ -2691,12 +2702,12 @@ function act(a){
   if(p.lv){c=cs?+cs:firstC(p.lv);if(!c||!useSlotC(c))return}
   let mt='',mtw=false;if(metaArm){const m=metaArm;
    if(metaOk(m,k,c)&&S.spt.max-S.spt.used>=metaCost(m,k,c)){metaArm=null;S.spt.used+=metaCost(m,k,c);mt=META[m].n.split(' ')[0]+': '+MDO[m];mtw=m==='twinned';setTimeout(()=>flash('#fRes .flexp','#e9bd6c'),30)}}
-  if(p.conc)S.conc=k;if(k==='zephyr_strike')S.zephyrUsed=false;if(k==='shield')S.shieldOn=1;save();renderAll();
+  if(p.conc)setConcentration(k);if(k==='zephyr_strike')S.zephyrUsed=false;if(k==='shield')S.shieldOn=1;save();renderAll();
   if(k==='shield'){closeDrawer();barrier();flash('#fVit .tok.shield','#a57cff');toast(`Щит: класс доспеха ${effAC()} до твоего хода. Мастер может попросить к20 на волну`);return}
   if(k==='fire_bolt'||k==='chromatic_orb'){closeDrawer();const sp=atkSpec(k,c);if(mt)sp.label+=' · '+mt;if(mtw){twinPend={k,c};sp.label=sp.label.replace(': атака',': первая цель')}return d20(sp)}
   if(p.roll){closeDrawer();const n=p.roll.n+Math.max(0,c-p.lv)*(p.roll.up||0);return dice({label:`${p.n}${c>p.lv?' ('+c+' круг)':''}: урон`,n,s:p.roll.s,min:0,fx:k==='fireball'?'fireball':null,after:()=>`<div class="br">${p.roll.t}, сложность ${spellDC()}: при успехе половина</div>${mt?`<div class="br" style="color:var(--gold2)">${mt}</div>`:''}`})}
   closeDrawer();vib([15,30,15]);castWave(k);if(mtw)setTimeout(()=>castWave(k),420);if(mt)metaShow(p.n,mt);toast(p.lv?`${p.n}: ячейка ${c} круга потрачена`:p.conc?`${p.n} действует`:`${p.n} сотворено`);return}
- if(a==='concEnd'){const k=S.conc;S.conc=null;save();renderAll();closeDrawer();vib(10);if(k==='friends')toast('Существо поняло, что на него влияли магией');return}
+ if(a==='concEnd'){const k=S.conc;setConcentration(null);save();renderAll();closeDrawer();vib(10);if(k==='friends')toast('Существо поняло, что на него влияли магией');return}
  if(a.startsWith('condOn:')){const k=a.slice(7);S.cond[k]=1;save();renderAll();closeDrawer();vib([20,40,30]);setTimeout(()=>{const c=document.querySelector(`.cnd[data-info="c_${k}"]`);if(c){c.classList.remove('stamp');void c.offsetWidth;c.classList.add('stamp')}},30);return}
  if(a.startsWith('condOff:')){delete S.cond[a.slice(8)];save();renderAll();closeDrawer();vib(10);return}
  if(a==='closeD'){closeDrawer();return}
@@ -2707,7 +2718,8 @@ function act(a){
  if(a==='slot2pt'){if(!S.spt.used||!useSlot())return;S.spt.used--;re();openInfo('flex',true);vib([15,30,40]);toast('Ячейка рассыпалась в единицу чародейства');return}
  if(a==='surgeD20'){closeDrawer();return d20({label:'Проверка дикой магии',bonus:[],noLuck:1,mode:'norm',after:d=>d===1?`<div class="crit" style="color:var(--violet)">Волна дикой магии!</div><div class="acts"><button class="vio" data-surge>Бросить к100 по таблице</button></div>`:'<div class="br">Магия спокойна. Ничего не случилось</div>'})}
  if(a==='surgeD100'){closeDrawer();return surgeTable()}
- if(a==='concSave'){closeDrawer();const b=[{l:'Телосложение',v:mod(S.ab.con)}];if(S.saves.con)b.push({l:'мастерство',v:prof()});return d20({label:'Концентрация: спасбросок Телосложения',bonus:b,kind:'save',ab:'con',after:()=>'<div class="br">сложность 10 или половина урона, если больше</div>'})}
+ if(a==='concSave')return rollConcentration();
+ if(a==='concManual')return manualConcentration();
  if(a==='deathRoll'){closeDrawer();return d20({label:'Спасбросок от смерти',bonus:[],kind:'save',after:d=>`<div class="br">${d===20?'Двадцатка: приходишь в себя с 1 хитом':d===1?'Единица: два провала':d>=10?'Успех':'Провал'}</div>`,commit:deathCommit})}
  if(a==='deathHit'){S.death.f=Math.min(3,S.death.f+1);re();openInfo('death',true);vib([40,30,20]);return}
  if(a==='deathReset'){S.death={s:0,f:0};re();openInfo('death',true);vib(10);return}
@@ -2725,7 +2737,7 @@ function act(a){
  if(a==='toHd')openInfo('hd',true);
  if(a==='hdRoll'){if(S.hd.used>=S.level)return;S.hd.used++;save();const c=mod(S.ab.con);
   dice({label:'Кость хитов',n:1,s:S.hd.die,k:c,kl:'ТЕЛ',min:1,after:v=>{const before=S.hp.cur;S.hp.cur=Math.min(S.hp.max,S.hp.cur+v);save();renderAll();return `<div class="br">хиты ${before} → <b>${S.hp.cur}</b></div>`}})}
- if(a==='longRest'){if(S.exh)S.exh--;S.slots.used=0;S.slots.extra=0;hiC().forEach(c=>{S.hi[c].used=0;S.hi[c].extra=0});const dw=dawnItems();setTimeout(()=>{if(dw.length)toast('Рассвет: '+dw.join(', '))},2600);S.spt.used=0;S.shieldOn=0;S.death={s:0,f:0};S.conc=null;S.hp.cur=S.hp.max;S.hp.temp=0;S.luck.used=0;S.chaos.used=0;S.hd.used=Math.max(0,S.hd.used-Math.max(1,Math.floor(S.level/2)));save();closeDrawer();renderAll();flash('#hpTok','#86c79c');toast('Утро. Силы вернулись');vib([10,60,10])}
+ if(a==='longRest'){if(S.exh)S.exh--;S.slots.used=0;S.slots.extra=0;hiC().forEach(c=>{S.hi[c].used=0;S.hi[c].extra=0});const dw=dawnItems();setTimeout(()=>{if(dw.length)toast('Рассвет: '+dw.join(', '))},2600);S.spt.used=0;S.shieldOn=0;S.death={s:0,f:0};setConcentration(null);S.hp.cur=S.hp.max;S.hp.temp=0;S.luck.used=0;S.chaos.used=0;S.hd.used=Math.max(0,S.hd.used-Math.max(1,Math.floor(S.level/2)));save();closeDrawer();renderAll();flash('#hpTok','#86c79c');toast('Утро. Силы вернулись');vib([10,60,10])}
 }
 function hpSheet(){
  const f=$('form');f.innerHTML=`<h2>Хиты: ${S.hp.cur} из ${S.hp.max}</h2>${hpExplanation()}<input class="big" name="n" type="number" inputmode="numeric" placeholder="сколько?" required>
@@ -2733,10 +2745,11 @@ function hpSheet(){
  <button class="go" type="submit" value="temp" style="border:1px solid var(--violet);color:var(--violet)">Временные хиты</button>`;
  $('sheet').classList.add('on');setTimeout(()=>f.n.focus(),250);
  f.onsubmit=e=>{e.preventDefault();const n=Math.abs(parseInt(f.n.value));const how=e.submitter&&e.submitter.value;$('sheet').classList.remove('on');if(isNaN(n))return;
-  if(how==='dmg'){let d=n;const t=Math.min(S.hp.temp,d);S.hp.temp-=t;d-=t;S.hp.cur=Math.max(0,S.hp.cur-d);flash('#hpTok','#e0485e');vib([40,30,20]);document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}
+  let concPrompt=null;
+  if(how==='dmg'){let d=n;const t=Math.min(S.hp.temp,d);S.hp.temp-=t;d-=t;S.hp.cur=Math.max(0,S.hp.cur-d);concPrompt=onConcentrationDamage(n);flash('#hpTok','#e0485e');vib([40,30,20]);document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}
   else if(how==='heal'){if(S.hp.cur<=0)S.death={s:0,f:0};S.hp.cur=Math.min(S.hp.max,S.hp.cur+n);flash('#hpTok','#86c79c');vib(15)}
   else{S.hp.temp=Math.max(S.hp.temp,n);flash('#hpTok','#a57cff')}
-  save();renderAll();if(S.hp.cur===0)toast('0 хитов: Касель без сознания. Спасброски от смерти');
+  save();renderAll();if(S.hp.cur===0)toast('0 хитов: Касель без сознания. Спасброски от смерти');if(concPrompt)openInfo(concPrompt);
  };
 }
 function editSheet(){
@@ -2862,7 +2875,7 @@ if(!S.known)S.known=['entangle','absorb_elements'];
 if(!S.slots)S.slots={max:2,used:0};
 if(!S.fSpellShow)S.fSpellShow=['entangle','absorb_elements'];
 if(!S.smagShow)S.smagShow=['entangle'];
-if(S.known.some(k=>!['entangle','absorb_elements','zephyr_strike','disguise_self'].includes(k)))S.known=['entangle','absorb_elements'];
+if(S.known.some(k=>!['entangle','absorb_elements','hail_of_thorns','zephyr_strike','disguise_self'].includes(k)))S.known=['entangle','absorb_elements'];
 S.fSpellShow=S.fSpellShow.filter(k=>S.known.includes(k));
 S.smagShow=S.smagShow.filter(k=>S.known.includes(k));
 if(!S.fItemShow.length)S.fItemShow=['twin_blade','longbow','arrows'];
@@ -2909,7 +2922,55 @@ INFO.kasel_next=()=>({t:'Следующий уровень',sub:'пока не �
 INFO.heart=()=>({t:'Предыстория — Преследуемый',sub:'сведения утверждённого листа',body:'<p>Предыстория: Преследуемый. Дополнительное механическое умение не описано в PDF; не добавляем его без уточнения.</p>',acts:''});
 INFO.ac=()=>({t:'Класс доспеха',sub:'13 по утверждённому листу',body:'<p>Класс доспеха Каселя — <b>13</b>. При атаке врага результат должен достигнуть или превысить КД.</p>',acts:''});
 INFO.senses=()=>({t:'Чутьё Каселя',sub:'пассивные проверки',body:`<p>Пассивное восприятие <b>${pas('perception')}</b>, проницательность <b>${pas('insight')}</b>, анализ <b>${pas('investigation')}</b>. Во Восприятии учтена компетенция.</p>`,acts:''});
-INFO.conc=()=>{const c=mod(S.ab.con)+(S.saves.con?prof():0);return{t:'Концентрация',sub:S.conc?S.conc==='favored'?'Предпочтительный противник':SPELLS[S.conc]?.n:'не поддерживается',body:`<p>На одном эффекте концентрации одновременно. При получении урона: спасбросок Телосложения <b>${c>=0?'+':''}${c}</b>, Сл 10 или половина урона (что выше).</p>`,acts:`<button data-act="concSave">Спасбросок концентрации</button>${S.conc?'<button class="ghost" data-act="concEnd">Прервать концентрацию</button>':''}`}};
+/* Concentration checks: PHB 2014, after each source of damage. */
+function setConcentration(k){S.conc=k;S.concChecks=[]}
+function concentrationName(){return S.conc==='favored'?'Метка врага':SPELLS[S.conc]?.n||'Концентрация'}
+function concentrationDC(damage){return Math.max(10,Math.floor(damage/2))}
+function concentrationIncapacitated(){return S.hp.cur<=0||S.exh>=6||['incapacitated','paralyzed','stunned','unconscious','petrified'].some(k=>S.cond[k])}
+function onConcentrationDamage(damage){
+ if(!S.conc||damage<=0)return null;
+ if(concentrationIncapacitated()){setConcentration(null);return 'concLostDamage'}
+ S.concChecks.push(damage);
+ return 'conc';
+}
+function renderConcentrationReminders(){
+ const n=S.conc?S.concChecks.length:0;
+ for(const id of ['concReminderMain','concReminderFight']){
+  const el=$(id);el.hidden=!n;
+  el.textContent=n?'⚠ Проверить концентрацию · Сл '+concentrationDC(S.concChecks[0])+(n>1?' · проверок: '+n:'')+' ›':'';
+ }
+ const el=$('fRes').querySelector('[data-info="conc"]');
+ if(el){el.classList.toggle('conc-pending',!!n);if(n){const small=el.querySelector('small');if(small)small.textContent='Проверить · Сл '+concentrationDC(S.concChecks[0])+(n>1?' · '+n+' шт.':'');}}
+}
+INFO.conc=()=>{
+ const c=mod(S.ab.con)+(S.saves.con?prof():0),n=S.concChecks.length,d=S.concChecks[0];
+ const rules='<p>При получении урона: спасбросок Телосложения <b>'+sg(c)+'</b>. Сл = максимум из 10 и половины полученного урона (округление вниз). При провале эффект прекращается.</p>';
+ if(!S.conc)return{t:'Концентрация',sub:'не поддерживается',body:rules,acts:'<button class="ghost" data-act="closeD">Закрыть</button>'};
+ return{t:n?'Проверка концентрации':'Концентрация',sub:concentrationName(),body:(n?`<div class="calc-note"><b>Получено урона: ${d}</b><span>Сл спасброска: <b>${concentrationDC(d)}</b></span><span>Телосложение ${sg(mod(S.ab.con))}${S.saves.con?' · бонус мастерства '+sg(prof()):''} = <b>${sg(c)}</b></span>${n>1?`<span>Ожидают проверки: ${n}. Отдельный бросок за каждое попадание.</span>`:''}</div>`:'')+rules,acts:`${n?`<button data-act="concSave">Бросить к20 ${sg(c)} · Сл ${concentrationDC(d)}</button><button class="ghost" data-act="closeD">Позже</button>`:'<button data-act="concManual">Проверить концентрацию вручную</button>'}<button class="ghost" data-act="concEnd">Прервать концентрацию</button>`};
+};
+INFO.concLostDamage=()=>({t:'Концентрация прервана',sub:'Касель не может поддерживать концентрацию',body:'<p>При потере сознания (0 хитов) или недееспособности концентрация прекращается автоматически, без спасброска.</p>',acts:'<button data-act="closeD">Понятно</button>'});
+function rollConcentration(manualDC){
+ if(busy||!S.conc)return;
+ const damage=S.concChecks[0],queued=damage!==undefined;
+ if(!queued&&!Number.isSafeInteger(manualDC))return manualConcentration();
+ const dc=queued?concentrationDC(damage):Math.max(1,manualDC),effect=S.conc,name=concentrationName(),b=[{l:'Телосложение',v:mod(S.ab.con)}];
+ if(S.saves.con)b.push({l:'мастерство',v:prof()});
+ const bonus=b.reduce((a,x)=>a+x.v,0);
+ const remaining=queued?S.concChecks.length-1:0;
+ closeDrawer();
+ d20({label:'Концентрация: '+name+' · Сл '+dc,bonus:b,kind:'save',ab:'con',noLuck:1,concentrationSave:true,
+ after:die=>`<div class="br">${queued?'Получено урона: '+damage+' · ':''}Сл ${dc}</div><div class="crit ${die+bonus>=dc?'conc-result-ok':'conc-result-fail'}">${die+bonus>=dc?'Успех · концентрация сохранена':'Провал · концентрация прервана'}</div>${die+bonus>=dc&&remaining>0?`<div class="acts"><button data-conc-next>Следующая проверка · Сл ${concentrationDC(S.concChecks[1])}</button></div>`:''}`,
+ onResult:(_,total)=>{if(S.conc!==effect)return;if(total<dc)setConcentration(null);else if(queued)S.concChecks.shift();save();renderAll();}
+ });
+}
+function manualConcentration(){
+ if(!S.conc||busy)return;
+ if(S.concChecks.length)return rollConcentration();
+ const f=$('form');closeDrawer();
+ f.innerHTML='<h2>Проверка концентрации</h2><label>Сложность спасброска<input name="concDC" type="number" inputmode="numeric" min="1" step="1" value="10" required></label><p class="mu">Для проверки, не связанной с внесённым уроном. При уроне лист рассчитает Сл автоматически.</p><button class="go gold" type="submit">Бросить спасбросок</button>';
+ $('sheet').classList.add('on');
+ f.onsubmit=e=>{e.preventDefault();const dc=Number(f.concDC.value);if(!Number.isSafeInteger(dc)||dc<1)return;$('sheet').classList.remove('on');rollConcentration(dc)};
+}
 INFO.slots=()=>({t:'Ячейки 1-го круга',sub:`осталось ${slotsLeft()} из ${slotsTot()}`,body:'<p>Две ячейки заклинаний первого круга по утверждённому PDF. Ячейки восполняются после долгого отдыха.</p>',acts:`<button data-act="slotBack" ${S.slots.used?'':'disabled'}>Вернуть одну потраченную ячейку</button>`});
 INFO.sp_entangle=()=>{const p=SPELLS.entangle;return{t:p.n,sub:p.meta,body:p.d(),acts:`<button data-act="cast:entangle" ${slotsLeft()?'':'disabled'}>Сотворить · ячейка 1 круга (${slotsLeft()})</button>${S.conc==='entangle'?'<button class="ghost" data-act="concEnd">Прекратить концентрацию</button>':''}`}};
 INFO.sp_absorb_elements=()=>{const p=SPELLS.absorb_elements;return{t:p.n,sub:p.meta,body:p.d(),acts:`<button data-act="cast:absorb_elements" ${slotsLeft()?'':'disabled'}>Использовать реакцию · ячейка 1 круга (${slotsLeft()})</button><button data-act="absorbRoll">Бросить добавочный урон 1к6</button><button class="ghost" data-act="absorbRollCrit">При крите: 1к6 ×2</button>`}};
@@ -2923,7 +2984,7 @@ renderFight=function(){
  $('fVit').innerHTML=`<button class="tok hp" data-hp="1"><div class="k">Хиты</div><div class="v">${hp} <small>/ ${em}</small>${S.hp.temp?` <span class="temp">+${S.hp.temp}</span>`:''}</div><div class="hpbar"><i style="width:${Math.max(0,Math.min(100,hp/em*100))}%"></i></div></button><button class="tok" data-info="ac"><div class="k">Класс доспеха</div><div class="v">${S.ac}</div></button><button class="tok" data-finit="1"><div class="k">Инициатива</div><div class="v">${sg(initBonus())}</div></button><button class="tok" data-info="move"><div class="k">Скорость</div><div class="v">${String(sp).replace('.',',')}<small>фт</small></div></button>`;
  const a=(label,details,id,icon,steel=false)=>`<button class="atk ${steel?'steel':''}" data-info="${id}"><b class="with-ki">${rangerSVG(icon)} ${label}</b><div class="hit"><span class="dm">${details}</span></div></button>`;
  $('fAct').className='fgrid c3x';$('fAct').innerHTML=a('Парный клинок','+4 · 1к6+2 колющий','w_dagger','blade',true)+a('Длинный лук','+4 · 1к8+2 · 150/600','kasel_bow','bow',true)+a('Опутывание','заклинание · Сл '+spellDC(),'sp_entangle','rune')+a('Предпочтительный противник','метка · 1к4 за ход','kasel_mark','mark')+a('Другие действия','Рывок, Отход, Уклонение','actions','shield');
- $('fRe').innerHTML=a('Второй клинок','бонусное действие · +4','kasel_twoweapon','blade',true)+a('Поглощение стихий','реакция · 1 ячейка','sp_absorb_elements','shield')+a('Благословение Королевы воронов','бонусное действие · телепорт 30 фт','kasel_blessing','blink');
+ $('fRe').innerHTML=a('Второй клинок','бонусное действие · +4','kasel_twoweapon','blade',true)+ (isL3()?a('Град шипов',S.hailPending?'попадание · бросить урон':S.conc==='hail_of_thorns'?'концентрация · ждёт попадания':'бонусное действие · 1к10','sp_hail_of_thorns','bow'):a('Поглощение стихий','реакция · 1 ячейка','sp_absorb_elements','shield'))+a('Благословение Королевы воронов','бонусное действие · телепорт 30 фт','kasel_blessing','blink');
  renderItems('fight');
  const pips=(n,u)=>Array.from({length:n},(_,i)=>`<span class="charge v ${i<u?'used':''}"></span>`).join('');
  $('fRes').innerHTML=`<div class="flexp"><button class="fr" data-info="slots"><span class="t">Ячейки 1-го круга</span><span class="ch">${pips(slotsTot(),S.slots.used)}</span></button></div><div class="fres4"><button class="fc" data-info="kasel_mark"><span class="t">${rangerSVG('mark')} Метка врага</span><span class="ch">${pips(S.favored.max,S.favored.used)}</span></button><button class="fc" data-info="kasel_blessing"><span class="t">${rangerSVG('blink')} Телепортация</span><span class="ch">${pips(S.blessing.max,S.blessing.used)}</span></button>${S.conc?`<button class="fc armed" data-info="conc"><span class="t">Концентрация</span><small>${S.conc==='favored'?'Метка врага':SPELLS[S.conc]?.n||''}</small></button>`:`<button class="fc" data-info="conc"><span class="t">Концентрация</span></button>`}${S.hp.cur<=0||S.death.s||S.death.f?`<button class="fc" data-info="death"><span class="t">Спасброски от смерти</span><small>${S.death.s} успех / ${S.death.f} провал</small></button>`:''}</div>`;
@@ -2938,7 +2999,7 @@ renderSmag=function(){const list=S.known.filter(k=>SPELLS[k].soc&&S.smagShow.inc
 INFO.spelldc=()=>({t:'Магия следопыта',sub:`Мудрость +2 · бонус атаки ${sg(spellAtk())} · Сл ${spellDC()}`,body:'<p>Магическая характеристика — Мудрость. Доступны две ячейки первого круга.</p>',acts:''});
 
 /* KASEL v2 — overrides of all generic visible panels that inherited sorcerer copy. */
-INFO.turn=()=>({t:'Как устроен ход',sub:'один раунд ≈ 6 секунд',body:`<p>В свой ход можешь передвинуться до <b>${effSpeed()} футов</b>, выполнить одно действие и доступное бонусное действие.</p><p><b>Действие:</b> атака парным клинком или луком, заклинание либо общее действие (Рывок, Отход, Уклонение и т. п.).</p><p><b>Бонусное действие:</b> атака вторым клинком при соблюдении условий боя двумя оружиями или Благословение Королевы воронов.</p><p><b>Реакция:</b> удар по возможности или «Поглощение стихий» при подходящем уроне.</p>`,acts:''});
+INFO.turn=()=>({t:'Как устроен ход',sub:'один раунд ≈ 6 секунд',body:`<p>В свой ход можешь передвинуться до <b>${effSpeed()} футов</b>, выполнить одно действие и доступное бонусное действие.</p><p><b>Действие:</b> атака парным клинком или луком, заклинание либо общее действие (Рывок, Отход, Уклонение и т. п.).</p><p><b>Бонусное действие:</b> атака вторым клинком при соблюдении условий боя двумя оружиями или Благословение Королевы воронов.</p><p><b>Реакция:</b> удар по возможности${isL3()?'':' или «Поглощение стихий» при подходящем уроне'}.</p>`,acts:''});
 INFO.move=()=>({t:'Скорость',sub:`${effSpeed()} футов за ход`,body:`<p>Базовая скорость Каселя — <b>30 футов</b> по PDF. На сетке 1 клетка обычно соответствует 5 футам: сейчас можно пройти ${effSpeed()/5} клеток.</p><p>Труднопроходимая местность: каждые 5 футов перемещения расходуют 10 футов скорости. Встать со сбитого положения стоит половину скорости.</p>`,acts:''});
 INFO.actions=()=>({t:'Другие действия',sub:'универсальные правила боя',body:`<p><b>Рывок:</b> дополнительное перемещение ${effSpeed()} футов (всего ${effSpeed()*2} футов).</p><p><b>Отход:</b> перемещение до конца хода не провоцирует обычные атаки по возможности.</p><p><b>Уклонение:</b> атаки видимых врагов по тебе с помехой, если не недееспособен.</p><p><b>Помощь, Засада, Поиск, Подготовка:</b> остальные стандартные действия.</p>`,acts:''});
 INFO.short=()=>({t:'Короткий отдых',sub:'не менее 1 часа',body:'<p>Можно тратить кости хитов на лечение. Доступно до количества костей хитов, равного уровню персонажа.</p><p>Ячейки заклинаний следопыта, Предпочтительный противник и Благословение Королевы воронов короткий отдых не восстанавливает.</p>',acts:'<button data-act="toHd">Открыть кости хитов</button>'});
@@ -2952,8 +3013,9 @@ INFO.kasel_profile=()=>({t:'Касель',sub:TEST?'Тестовый профи�
 // Replace dynamic state previously used by the sorcerer's spell/high-level resources.
 S.spt={max:0,used:0};S.chaos={max:0,used:0};S.luck={max:0,used:0};S.shieldOn=0;S.meta=[];
 S.slots.max=isL3()?3:2;S.slots.extra=0;S.hi={};S.speed=30;
-S.known=isL3()?['entangle','absorb_elements','zephyr_strike','disguise_self']:['entangle','absorb_elements'];
-S.fSpellShow=S.fSpellShow.filter(k=>S.known.includes(k));if(!S.fSpellShow.length)S.fSpellShow=['entangle','absorb_elements'];S.smagShow=S.smagShow.filter(k=>S.known.includes(k));if(!S.smagShow.length)S.smagShow=isL3()?['entangle','disguise_self']:['entangle'];
+S.known=isL3()?['entangle','hail_of_thorns','zephyr_strike','disguise_self']:['entangle','absorb_elements'];
+if(isL3())S.fSpellShow=S.fSpellShow.map(k=>k==='absorb_elements'?'hail_of_thorns':k);
+S.fSpellShow=S.fSpellShow.filter(k=>S.known.includes(k));if(!S.fSpellShow.length)S.fSpellShow=isL3()?['entangle','hail_of_thorns','zephyr_strike']:['entangle','absorb_elements'];S.smagShow=S.smagShow.filter(k=>S.known.includes(k));if(!S.smagShow.length)S.smagShow=isL3()?['entangle','disguise_self']:['entangle'];
 S.ac=13;
 if(TEST)document.body.classList.add('kasel-test-profile');
 // Hide the misleading accidental shield status and unrelated sorcerer resources.
@@ -2962,7 +3024,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-info],[dat
 // action capture for ranger-specific spendable resources.
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!['favUse','blessUse','absorbRoll','absorbRollCrit','favDamage','favDamageCrit','kaselTest'].includes(a))return;e.preventDefault();e.stopImmediatePropagation();
  if(a==='kaselTest'){toggleTest();return;}
- if(a==='favUse'&&S.favored.used<S.favored.max){S.favored.used++;S.conc='favored'}
+ if(a==='favUse'&&S.favored.used<S.favored.max){S.favored.used++;setConcentration('favored')}
  if(a==='blessUse'&&S.blessing.used<S.blessing.max){S.blessing.used++;if(isL3())S.ravenResistance=true;}
  save();renderAll();closeDrawer();if(a==='absorbRoll'||a==='absorbRollCrit')dice({label:'Поглощение стихий: дополнительный урон',n:1,s:6,b:0,criticalDamage:a==='absorbRollCrit'});else if(a==='favDamage'||a==='favDamageCrit')dice({label:'Предпочтительный противник: дополнительный урон',n:1,s:4,b:0,criticalDamage:a==='favDamageCrit'});else vib([15,30,15]);},true);
 // reset ranger resources after original long-rest action
@@ -2973,13 +3035,20 @@ const oldConcSave=INFO.conc;
 
 /* KASEL 3: Xanathar / PHB 2014, selected spell and archived profile. */
 Object.assign(SPELLS,{
+ hail_of_thorns:{n:'Град шипов',lv:1,fight:1,conc:1,short:'бонусное действие · 1к10 колющего',meta:'1 круг · бонусное действие · на себя · В · концентрация до 1 мин',d:()=>`<p>Следующее попадание дальнобойной атакой оружием создаёт град шипов. Цель и <b>все существа в пределах 5 футов от неё</b>, включая союзников, совершают спасбросок Ловкости (Сл <b>${spellDC()}</b>).</p><p>Провал: <b>1к10 колющего урона</b>. Успех: половина с округлением вниз. Один бросок урона для всех целей. При промахе заклинание сохраняется до попадания или окончания концентрации.</p><p>По вашему домашнему правилу при критическом попадании бросается один к10, результат умножается на 2, затем при успешном спасброске делится пополам.</p><p>Накладывается бонусным действием и прерывает предыдущую концентрацию. В тот же ход нельзя атаковать вторым клинком или телепортироваться.</p>`},
  zephyr_strike:{n:'Удар зефира',lv:1,fight:1,conc:1,short:'бонусное действие · 1к8 силовым полем',meta:'1 круг · бонусное действие · на себя · В · концентрация до 1 мин',d:()=>`<p>До окончания заклинания твоё перемещение не провоцирует атаки по возможности.</p><p>Один раз до окончания заклинания можешь получить преимущество на одну атаку оружием в свой ход. При попадании добавь <b>1к8 урона силовым полем</b>. Независимо от попадания твоя скорость ходьбы увеличивается на <b>30 футов до конца этого хода</b>.</p><p>Накладывается бонусным действием: в этот ход нельзя также атаковать вторым клинком или телепортироваться. Концентрация прерывает «Опутывание» или метку врага.</p>`},
  disguise_self:{n:'Маскировка',lv:1,soc:1,short:'магия Сумрачного охотника · 1 час',meta:'1 круг · действие · на себя · В, С · 1 час',d:()=>`<p>Меняешь свой внешний вид, включая одежду, доспехи, оружие и прочее снаряжение. Можешь выглядеть на 1 фут выше или ниже, худее или полнее, сохраняя общий тип тела и расположение конечностей.</p><p>Иллюзия не меняет физическую форму и не выдерживает физической проверки. Существо может действием изучить облик и пройти проверку Интеллекта (Расследование) против Сл <b>${spellDC()}</b>.</p><p>Действует 1 час или пока не прекратишь заклинание действием. Без концентрации. Получено от подкласса сверх трёх выбранных заклинаний; расходует обычную ячейку.</p>`}
 });
-if(isL3()){S.firstTurn=!!S.firstTurn;S.ambushUsed=!!S.ambushUsed;S.zephyrUsed=!!S.zephyrUsed;S.zephyrSpeed=!!S.zephyrSpeed;S.ravenResistance=!!S.ravenResistance}
+if(isL3()){S.hailPending=[1,2].includes(S.hailPending)?S.hailPending:0;S.firstTurn=!!S.firstTurn;S.ambushUsed=!!S.ambushUsed;S.zephyrUsed=!!S.zephyrUsed;S.zephyrSpeed=!!S.zephyrSpeed;S.ravenResistance=!!S.ravenResistance}
 const spellButton=(k,label)=>`<button data-act="cast:${k}" ${slotsLeft()?'':'disabled'}>${label} · ячейка 1 круга (${slotsLeft()})</button>`;
 const attackChoices=(prefix)=>`<button data-act="${prefix}blade">Клинок</button><button data-act="${prefix}bow">Длинный лук</button>`;
 INFO.sp_zephyr_strike=()=>({t:SPELLS.zephyr_strike.n,sub:SPELLS.zephyr_strike.meta,body:SPELLS.zephyr_strike.d()+`<p class="mu">${S.conc==='zephyr_strike'?(S.zephyrUsed?'Усиленная атака уже использована. Защита от атак по возможности сохраняется.':'Концентрация активна; усиленная атака доступна.'):'Заклинание не действует.'}</p>`,acts:S.conc==='zephyr_strike'?`${!S.zephyrUsed?attackChoices('l3zephyr:')+'<button data-act="l3zephyr:offhand">Второй клинок (если бонусное действие свободно)</button>'+ (S.firstTurn&&!S.ambushUsed?'<button data-act="l3both:blade">Удар зефира + засада: клинок</button><button data-act="l3both:bow">Удар зефира + засада: лук</button>':''):''}<button class="ghost" data-act="concEnd">Прекратить концентрацию</button>`:spellButton('zephyr_strike','Наложить бонусным действием')});
+INFO.sp_hail_of_thorns=()=>{
+ const p=SPELLS.hail_of_thorns,active=S.conc==='hail_of_thorns',pending=S.hailPending;
+ const status=pending?'Попадание подтверждено: '+(pending===2?'критическое, урон ×2.':'обычное.') : active?'Концентрация активна · ожидает попадания.':'Заклинание не действует.';
+ const acts=pending?`<button data-act="hailDamage">${pending===2?'Крит: бросить 1к10 ×2':'Бросить урон 1к10'}</button>`:active?`<button data-act="hailHit:1">Попал дальнобойной атакой · 1к10</button><button data-act="hailHit:2">Критическое попадание · 1к10 ×2</button><button class="ghost" data-act="concEnd">Прекратить концентрацию</button>`:spellButton('hail_of_thorns','Наложить бонусным действием');
+ return {t:p.n,sub:p.meta,body:p.d()+`<p class="mu">${status}</p>`,acts};
+};
 INFO.sp_disguise_self=()=>({t:SPELLS.disguise_self.n,sub:SPELLS.disguise_self.meta,body:SPELLS.disguise_self.d(),acts:spellButton('disguise_self','Наложить')});
 INFO.kasel_ambush=()=>({t:'Ужасная засада',sub:'Сумрачный охотник · 3 уровень',body:`<p>К инициативе добавляется текущий модификатор Мудрости (${sg(mod(S.ab.wis))}). Общий бонус сейчас <b>${sg(initBonus())}</b>.</p><p>В первый ход каждого боя скорость ходьбы увеличивается на 10 футов. Если в этот ход совершаешь действие «Атака», можешь совершить одну дополнительную атаку оружием в рамках этого действия. При попадании она наносит ещё 1к8 урона того же типа.</p><p class="mu">${S.firstTurn?(S.ambushUsed?'Дополнительная атака уже использована.':'Первый ход активен; дополнительная атака доступна.'):'Отметь начало первого хода боя, чтобы включить бонус скорости и дополнительную атаку.'}</p>`,acts:`${S.firstTurn?(!S.ambushUsed?attackChoices('l3ambush:'):'')+'<button class="ghost" data-act="l3endTurn">Завершить ход</button>':'<button data-act="l3firstTurn">Начать первый ход боя</button>'}`});
 INFO.kasel_magic=()=>({t:'Магия сумрачного охотника',sub:'Сумрачный охотник · 3 уровень',body:'<p>«Маскировка» изучена автоматически. Она не входит в число трёх самостоятельно выбранных заклинаний следопыта, но расходует общую ячейку первого круга.</p>',acts:'<button data-info="sp_disguise_self">Открыть Маскировку</button>'});
@@ -2990,8 +3059,8 @@ INFO.kasel_blessing=()=>{const d=baseBlessing();if(isL3()){d.body=d.body.replace
 INFO.kasel_race=()=>{const d=baseRace();if(isL3())d.body=d.body.replace('60 футов','90 футов (60 + 30 от Теневого взора)');return d};
 INFO.move=()=>{const d=baseMove();if(isL3()){d.body+=`<p>Первый ход боя: +10 футов. Усиленная атака «Удара зефира»: +30 футов до конца хода. Оба бонуса могут складываться (до 70 футов без ограничений).</p>`;d.acts=`${S.firstTurn||S.zephyrSpeed?'<button data-act="l3endTurn">Завершить ход · убрать бонусы скорости</button>':''}${S.ravenResistance?'<button class="ghost" data-act="l3startTurn">Начался следующий ход · снять сопротивление</button>':''}`}return d};
 INFO.long=()=>{const d=baseLong();d.body=d.body.replace('2 ячейки первого круга',`${S.slots.max} ячейки первого круга`);return d};
-INFO.kasel_mark=()=>{const d=baseMark();if(isL3())d.body=d.body.replace('на «Опутывании»','на «Опутывании» и «Ударе зефира»');return d};
-INFO.turn=()=>{const d=baseTurn();if(isL3())d.body+='<p>Первый ход: доступна дополнительная атака Ужасной засады. «Удар зефира» занимает бонусное действие. Отмечай начало и завершение хода вручную в карточке засады или скорости.</p>';return d};
+INFO.kasel_mark=()=>{const d=baseMark();if(isL3())d.body=d.body.replace('на «Опутывании»','на «Опутывании», «Ударе зефира» и «Граде шипов»');return d};
+INFO.turn=()=>{const d=baseTurn();if(isL3())d.body+='<p>Первый ход: доступна дополнительная атака Ужасной засады. «Удар зефира» и «Град шипов» занимают бонусное действие. Отмечай начало и завершение хода вручную в карточке засады или скорости.</p>';return d};
 INFO.slots=()=>({t:'Ячейки первого круга',sub:`осталось ${slotsLeft()} из ${slotsTot()}`,body:`<p>Известные заклинания: ${S.known.map(k=>SPELLS[k].n).join(', ')}.</p><p>${isL3()?'Три самостоятельно выбранных заклинания плюс «Маскировка» от подкласса. ':'Два выбранных заклинания. '}Каждое заклинание расходует одну из ${S.slots.max} общих ячеек. Все ячейки возвращаются после долгого отдыха.</p>`,acts:`<button class="ghost" data-act="slotBack" ${S.slots.used?'':'disabled'}>Вернуть ячейку (исправить ошибку)</button>`});
 INFO.spelldc=()=>({t:'Магия следопыта',sub:`Мудрость ${sg(mod(S.ab.wis))} · атака ${sg(spellAtk())} · Сл ${spellDC()}`,body:`<p>Магическая характеристика — Мудрость. Ячеек первого круга: ${S.slots.max}. Известных заклинаний: ${S.known.length}.</p>${isL3()?'<p>«Маскировка» — дополнительное заклинание подкласса.</p>':''}`,acts:''});
 INFO.kasel_profile=()=>({t:'Уровни Каселя',sub:ARCHIVE?'Архив · 2 уровень':'Основной лист · 3 уровень',body:ARCHIVE?'<p>Снимок состояния персонажа перед повышением уровня. Изменения в архиве не сохраняются и не затрагивают основной лист.</p>':'<p>Сумрачный охотник, 3 уровень. Данные предыдущего уровня перенесены в новый профиль, а снимок второго сохранён отдельно на этом устройстве.</p><p>Прирост хитов: 6 + модификатор Телосложения (при +3 это +9); ещё одна кость хитов к10 и ещё одна ячейка первого круга.</p>',acts:`<button data-act="kaselTest">${ARCHIVE?'Вернуться к 3 уровню':'Открыть архив · 2 уровень'}</button>`});
@@ -3002,15 +3071,27 @@ const baseFateL3=renderFate;renderFate=function(){baseFateL3();if(isL3())$('fate
 const baseFightL3=renderFight;renderFight=function(){baseFightL3();if(!isL3())return;const a=(id,n,d,i)=>`<button class="atk" data-info="${id}"><b class="with-ki">${rangerSVG(i)} ${n}</b><div class="hit"><span class="dm">${d}</span></div></button>`;$('fAct').insertAdjacentHTML('beforeend',a('kasel_ambush','Ужасная засада',S.firstTurn?(S.ambushUsed?'атака использована':'доп. атака · 1к8'):'первый ход · +10 фт','blade')+a('kasel_awareness','Первозданная осведомлённость','действие · 1 ячейка','eye'));$('fRe').insertAdjacentHTML('beforeend',a('sp_zephyr_strike','Удар зефира',S.conc==='zephyr_strike'?'концентрация · действует':'бонусное действие · 1 ячейка','rune'));if(S.ravenResistance)$('fRes').insertAdjacentHTML('beforeend',featureCard('kasel_blessing','Сопротивление всему урону','до начала следующего хода','shield'));requestAnimationFrame(fitFight)};
 const baseSocialL3=renderSRes;renderSRes=function(){baseSocialL3();if(isL3())$('sres').insertAdjacentHTML('beforeend',featureCard('kasel_umbral','Теневой взор','90 фт · темнота','eye')+featureCard('kasel_awareness','Первозданная осведомлённость','действие · 1 ячейка','rune'))};
 // Use the same roll pipeline, including critical hits; distinguish the two extra damage types.
-const baseAtkL3=atkSpec;atkSpec=function(k){const p=baseAtkL3(k);p.dmg.k=mod(S.ab.dex);return p};
+const baseAtkL3=atkSpec;atkSpec=function(k){const p=baseAtkL3(k);p.dmg.k=mod(S.ab.dex);p.rangedWeapon=k==='bow';return p};
 function specialAttack(kind,weapon){if(!isL3()||busy)return;const amb=kind!=='l3zephyr',z=kind!=='l3ambush';if(amb&&(!S.firstTurn||S.ambushUsed))return;if(z&&(S.conc!=='zephyr_strike'||S.zephyrUsed))return;const p=atkSpec(weapon);p.dmg.extra=[];if(amb){S.ambushUsed=true;p.label+=' · Ужасная засада';p.dmg.n+=' · засада';p.dmg.extra.push({n:1,s:8,t:'доп. колющий урон'})}if(z){S.zephyrUsed=true;S.zephyrSpeed=true;p.forceAdv=true;p.label+=' · Удар зефира';p.dmg.n+=' · зефир';p.dmg.extra.push({n:1,s:8,t:'силовое поле'})}if(weapon==='bow'&&S.items.arrows?.q>0)S.items.arrows.q--;save();closeDrawer();renderAll();d20(p)}
+function rollHailDamage(){
+ if(!isL3()||busy||!S.hailPending)return;
+ const criticalDamage=S.hailPending===2;
+ S.hailPending=0;save();closeDrawer();renderAll();
+ dice({label:'Град шипов: урон по области',n:1,s:10,min:0,criticalDamage,after:total=>`<div class="br">Колющий урон · спасбросок Ловкости Сл ${spellDC()}</div><div class="br">Провал: <b>${total}</b> · успех: <b>${Math.floor(total/2)}</b></div><div class="br">Цель и все существа в пределах 5 фт</div>`});
+}
 const baseActL3=act;act=function(a){if(isL3()){
+ if(a==='hailDamage')return rollHailDamage();
+ if(a==='hailHit:1'||a==='hailHit:2'){
+  if(busy||S.conc!=='hail_of_thorns')return;
+  S.hailPending=a==='hailHit:2'?2:1;setConcentration(null);return rollHailDamage();
+ }
+ 
  if(/^l3(?:ambush|zephyr|both):(?:blade|bow)$/.test(a)||a==='l3zephyr:offhand'){const [k,w]=a.split(':');return specialAttack(k,w)}
  if(a==='l3firstTurn'){S.firstTurn=true;S.ambushUsed=false;S.zephyrSpeed=false;S.ravenResistance=false;save();renderAll();return}
  if(a==='l3endTurn'){S.firstTurn=false;S.zephyrSpeed=false;save();renderAll();return}
  if(a==='l3startTurn'){S.firstTurn=false;S.zephyrSpeed=false;S.ravenResistance=false;save();renderAll();return}
  if(a==='l3awareness'){if(!useSlot())return;save();closeDrawer();renderAll();toast('Первозданная осведомлённость · 1 минута');return}
- if(a==='longRest'){S.firstTurn=false;S.ambushUsed=false;S.zephyrUsed=false;S.zephyrSpeed=false;S.ravenResistance=false}
+ if(a==='longRest'){S.firstTurn=false;S.ambushUsed=false;S.zephyrUsed=false;S.zephyrSpeed=false;S.ravenResistance=false;S.hailPending=0}
  }return baseActL3(a)};
 // Existing ranger capture listener consumes blessUse, so set the effect before it runs in the same listener.
 /* v9.1: armor slot, transparent calculations, resource grouping. */
@@ -3032,17 +3113,18 @@ const sync91=syncItems;syncItems=function(){refreshArmor();sync91();if(isL3())fo
 const act91=act;act=function(a){if(isL3()&&a.startsWith('armorEquip:')){const k=a.slice(11);if(k!=='none'&&!armorKeys().includes(k))return;S.armorSlot=k==='none'?null:k;refreshArmor();save();renderAll();return}if(isL3()&&a.startsWith('armorDefine:')){const k=a.slice(12);if(!armorAvailable(k))return;const f=$('form');f.innerHTML=`<h2>КД: ${esc(armorName(k))}</h2><label>Итоговый КД при надевании<input name="armorValue" type="number" min="1" max="40" required value="${S.items[k].armorAC||S.ac}"></label><p class="mu">Введи итоговый КД с учётом всех нужных модификаторов. Доспехи не складываются.</p><button class="go gold" type="submit">Сохранить и надеть</button>`;closeDrawer();$('sheet').classList.add('on');f.onsubmit=e=>{e.preventDefault();const v=+f.armorValue.value;if(!Number.isInteger(v)||v<1||v>40)return;S.items[k].armorAC=v;S.armorSlot=k;refreshArmor();save();renderAll();$('sheet').classList.remove('on')};return}return act91(a)};
 const move91=INFO.move;INFO.move=()=>{const d=move91();if(isL3()){d.body=`<div class="calc-note"><b>Обычный шаг: ${S.speed} фт</b><span>Первый ход боя: ${S.speed} + 10 (Ужасная засада) = <b>${S.speed+10} фт</b>.</span><span>С усилением Удара зефира: ещё +30 фт до конца хода.</span><span>Текущая скорость: <b>${effSpeed()} фт</b> (с учётом состояний).</span></div>`+d.body;if(!S.firstTurn&&!S.zephyrSpeed)d.acts='<button data-act="l3firstTurn">Начать первый ход боя</button>'+d.acts}return d};
 const awarenessCard=()=>`<button class="sp awareness-card" data-info="kasel_awareness"><b>Первозданная осведомлённость</b><small>Умение класса · не заклинание · 1 ячейка</small></button>`;
-const spellMenu91=INFO.fspellpick;INFO.fspellpick=()=>isL3()?{t:'Заклинания',sub:`4 известных · ячеек ${slotsLeft()} из ${slotsTot()}`,body:S.known.map(k=>`<button class="crow" data-info="sp_${k}"><span>${esc(SPELLS[k].n)}</span><small>${k==='disguise_self'?'подкласс':k==='zephyr_strike'?'бонусное действие':k==='absorb_elements'?'реакция':'действие'} · 1 круг ›</small></button>`).join('')+'<div class="smh spell-feature-head">Умение класса<i></i></div>'+awarenessCard(),acts:''}:spellMenu91();
+const spellMenu91=INFO.fspellpick;INFO.fspellpick=()=>isL3()?{t:'Заклинания',sub:`4 известных · ячеек ${slotsLeft()} из ${slotsTot()}`,body:S.known.map(k=>`<button class="crow" data-info="sp_${k}"><span>${esc(SPELLS[k].n)}</span><small>${k==='disguise_self'?'подкласс':(k==='zephyr_strike'||k==='hail_of_thorns')?'бонусное действие':k==='absorb_elements'?'реакция':'действие'} · 1 круг ›</small></button>`).join('')+'<div class="smh spell-feature-head">Умение класса<i></i></div>'+awarenessCard(),acts:''}:spellMenu91();
 const smag91=renderSmag;renderSmag=function(){smag91();if(isL3())$('smag').querySelector('.spl').insertAdjacentHTML('beforeend',awarenessCard())};
 const pick91=INFO.smagpick;INFO.smagpick=()=>{const d=pick91();if(isL3())d.body+='<div class="smh spell-feature-head">Умение класса<i></i></div>'+awarenessCard();return d};
 function resourceCounters(root){for(const [id,o,cls] of [['kasel_mark',S.favored,'mark-pip'],['kasel_blessing',S.blessing,'blink-pip']]){const b=root.querySelector(`[data-info="${id}"] .ch`);if(b){b.setAttribute('aria-label',`${o.max-o.used} из ${o.max} использований`);b.innerHTML=Array.from({length:o.max},(_,i)=>`<span class="charge ${cls} ${i<o.used?'used':''}" aria-hidden="true"></span>`).join('');}}}
 const fate91=renderFate;renderFate=function(){fate91();if(isL3()){$('fate').querySelector('[data-info="kasel_awareness"]')?.remove();resourceCounters($('fate'))}};
 const social91=renderSRes;renderSRes=function(){social91();if(isL3())$('sres').querySelector('[data-info="kasel_awareness"]')?.remove()};
-const fight91=renderFight;renderFight=function(){fight91();$('fBonus').innerHTML='';for(const b of [...$('fRe').children])if(b.dataset.info!=='sp_absorb_elements')$('fBonus').append(b);if(isL3()){$('fAct').querySelector('[data-info="kasel_awareness"]')?.remove();resourceCounters($('fRes'))}requestAnimationFrame(fitFight)};
+const fight91=renderFight;renderFight=function(){fight91();$('fBonus').innerHTML='';for(const b of [...$('fRe').children])if(b.dataset.info!=='sp_absorb_elements')$('fBonus').append(b);if(isL3()){$('fAct').querySelector('[data-info="kasel_awareness"]')?.remove();resourceCounters($('fRes'))}renderConcentrationReminders();requestAnimationFrame(fitFight)};
 // The additional sections must remain visible and scrollable instead of being compressed away.
 fitFight=function(){const pg=$('p-fight');pg.classList.remove('d1','d2','d3','d4','d5','d6','d7','d8')};
 
 // Persist initial migration and newly added defaults.
+if(S.conc&&concentrationIncapacitated())setConcentration(null);
 save();
 
 renderAll();fit();setTimeout(fit,300);wideFix();
@@ -3089,7 +3171,7 @@ bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-12-14-kasel-9-3-critical-total-x2';
+const BUILD='2026-12-19-kasel-9-5-concentration-save';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
