@@ -429,8 +429,17 @@ h1,h2,h3{font-family:"Cormorant Garamond",serif;font-weight:600;line-height:1;ma
 .sheetbg .big{font-size:30px;padding:10px}
 .sheetbg form:has(.incoming-damage){max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);overflow-y:auto;overscroll-behavior:contain}
 .incoming-damage{display:flex;flex-direction:column;gap:7px;border:1px solid var(--line);border-radius:14px;padding:10px;background:rgba(165,124,255,.04)}
-.incoming-damage label{text-align:left;font-size:13px}
-.incoming-damage select{width:100%;min-height:40px;padding:8px 10px;font:inherit;font-size:16px;color:var(--ink);background:#0e0a0f;border:1px solid var(--line);border-radius:9px;color-scheme:dark}
+.hp-details{border:1px solid rgba(158,169,219,.25);border-radius:10px;background:rgba(126,133,188,.06)}
+.hp-details summary{font-size:13px;color:var(--mute);padding:8px 10px;cursor:pointer}
+.hp-details .calc-note{border:0;background:none;margin:0;padding:0 10px 9px}
+.hp-details .calc-note>b{display:none}
+.sheetbg form:has(.incoming-damage){gap:8px}
+.sheetbg form:has(.incoming-damage) .big{font-size:26px;padding:6px}
+.damage-type-label{font-size:12px;color:var(--mute);margin:0}
+.damage-type-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.damage-type-grid button{min-height:33px;padding:5px 3px;border:1px solid var(--line);border-radius:8px;font-size:clamp(11px,3.3vw,13px);line-height:1.15;text-align:center;overflow-wrap:anywhere;background:#1d151e;color:var(--ink)}
+.damage-type-grid button[data-damage-type="resolved"]{grid-column:span 2}
+.damage-type-grid button[aria-pressed="true"]{border-color:var(--violet);box-shadow:inset 0 0 0 1px rgba(165,124,255,.18);background:rgba(165,124,255,.20);color:#eee5ff;font-weight:700}
 .damage-status,.damage-preview{font-size:13px;line-height:1.35;color:var(--mute);margin:0}
 .damage-status.active{color:#bfa6ff;font-weight:600}
 .damage-preview.resisted{color:#a5dab8;font-weight:600}
@@ -2765,18 +2774,21 @@ function incomingDamage(amount,type,ravenConfirmed=false){
   reason:type==='resolved'?'Сопротивления уже учтены':raven?'Сопротивление после телепортации':type==='necrotic'?'Расовое сопротивление некротическому урону':'Нет сопротивления этому типу'};
 }
 function hpSheet(){
- const f=$('form');f.innerHTML=`<h2>Хиты: ${S.hp.cur} из ${S.hp.max}</h2>${hpExplanation()}<input class="big" name="n" type="number" inputmode="numeric" placeholder="сколько?" required>
+ const f=$('form');f.innerHTML=`<h2>Хиты: ${S.hp.cur} из ${S.hp.max}</h2><details class="hp-details"><summary>Почему максимум ${S.hp.max}?</summary>${hpExplanation()}</details><input class="big" name="n" type="number" inputmode="numeric" placeholder="сколько?" required>
  <div class="incoming-damage"><p class="damage-status" id="damageStatus"></p>
  <div class="damage-raven-choice" id="damageRavenChoice" role="group" aria-labelledby="damageStatus" hidden>
  <button id="damageRavenYes" type="button" aria-pressed="false">Да, действует</button>
  <button id="damageRavenNo" type="button" aria-pressed="false">Нет, закончилась</button></div>
- <label>Тип входящего урона (только для урона)
- <select name="damageType"><option value="">Выбери тип урона</option>${DAMAGE_TYPES.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}<option value="resolved">Уже с учётом сопротивлений</option></select></label>
+ <p class="damage-type-label" id="damageTypeLabel">Тип входящего урона</p>
+ <div class="damage-type-grid" role="group" aria-labelledby="damageTypeLabel">
+ <button type="button" data-damage-type="resolved" aria-pressed="true">Уже с учётом сопротивлений</button>
+ ${[DAMAGE_TYPES.find(([k])=>k==='necrotic'),...DAMAGE_TYPES.filter(([k])=>k!=='necrotic')].map(([k,n])=>`<button type="button" data-damage-type="${k}" aria-pressed="false">${n}</button>`).join('')}
+ </div>
  <p class="damage-preview" id="damagePreview" aria-live="polite"></p></div>
  <div class="two"><button class="go red" type="submit" value="dmg">− Урон</button><button class="go grn" type="submit" value="heal">+ Лечение</button></div>
  <button class="go" type="submit" value="temp" style="border:1px solid var(--violet);color:var(--violet)">Временные хиты</button>`;
- const type=f.elements.namedItem('damageType'),preview=$('damagePreview'),status=$('damageStatus'),choice=$('damageRavenChoice'),yes=$('damageRavenYes'),no=$('damageRavenNo');
- let ravenAnswer=null;
+ const typeButtons=Array.from(f.querySelectorAll('[data-damage-type]')),preview=$('damagePreview'),status=$('damageStatus'),choice=$('damageRavenChoice'),yes=$('damageRavenYes'),no=$('damageRavenNo');
+ let damageType='resolved',ravenAnswer=null;
  const ravenPending=()=>isL3()&&!!S.ravenResistance;
  const update=()=>{
   const raven=ravenPending(),n=Math.abs(parseInt(f.n.value));
@@ -2785,22 +2797,21 @@ function hpSheet(){
   yes.setAttribute('aria-pressed',String(ravenAnswer===true));no.setAttribute('aria-pressed',String(ravenAnswer===false));
   preview.className='damage-preview';
   if(raven&&ravenAnswer===null){preview.textContent='Уточни, закончилась ли защита после телепортации.';return}
-  if(!type.value){preview.textContent='Введи исходный урон и выбери его тип.';return}
-  if(isNaN(n)){preview.textContent='Введи количество урона.';return}
-  const d=incomingDamage(n,type.value,ravenAnswer===true);
+  if(isNaN(n)){preview.textContent=damageType==='resolved'?'Введи уже рассчитанный урон.':'Введи исходный урон.';return}
+  const d=incomingDamage(n,damageType,ravenAnswer===true);
   preview.classList.toggle('resisted',d.resisted);
   preview.textContent=(d.resisted?`Урон: ${n} ÷ 2 → ${d.amount}. `:`Урон: ${d.amount}. `)+d.reason+'.';
  };
- f.n.addEventListener('input',update);type.addEventListener('change',update);
+ f.n.addEventListener('input',update);
+ typeButtons.forEach(b=>{b.onclick=()=>{damageType=b.dataset.damageType;typeButtons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));update()}});
  yes.onclick=()=>{ravenAnswer=true;update()};no.onclick=()=>{ravenAnswer=false;update()};
  update();
  $('sheet').classList.add('on');setTimeout(()=>f.n.focus(),250);
  f.onsubmit=e=>{e.preventDefault();const n=Math.abs(parseInt(f.n.value));const how=e.submitter&&e.submitter.value;if(isNaN(n))return;
   if(!['dmg','heal','temp'].includes(how))return;
   if(how==='dmg'&&ravenPending()&&ravenAnswer===null){preview.className='damage-preview error';preview.textContent='Выбери, действует ли ещё защита после телепортации.';yes.focus();return}
-  if(how==='dmg'&&!type.value){preview.className='damage-preview error';preview.textContent='Сначала выбери тип урона.';type.focus();return}
   $('sheet').classList.remove('on');let concPrompt=null;
-  if(how==='dmg'){const actual=incomingDamage(n,type.value,ravenAnswer===true).amount;if(ravenPending()&&ravenAnswer===false)S.ravenResistance=false;let d=actual;const t=Math.min(S.hp.temp,d);S.hp.temp-=t;d-=t;S.hp.cur=Math.max(0,S.hp.cur-d);concPrompt=onConcentrationDamage(actual);if(actual>0){flash('#hpTok','#e0485e');vib([40,30,20]);document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}}
+  if(how==='dmg'){const actual=incomingDamage(n,damageType,ravenAnswer===true).amount;if(ravenPending()&&ravenAnswer===false)S.ravenResistance=false;let d=actual;const t=Math.min(S.hp.temp,d);S.hp.temp-=t;d-=t;S.hp.cur=Math.max(0,S.hp.cur-d);concPrompt=onConcentrationDamage(actual);if(actual>0){flash('#hpTok','#e0485e');vib([40,30,20]);document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}}
   else if(how==='heal'){if(S.hp.cur<=0)S.death={s:0,f:0};S.hp.cur=Math.min(S.hp.max,S.hp.cur+n);flash('#hpTok','#86c79c');vib(15)}
   else{S.hp.temp=Math.max(S.hp.temp,n);flash('#hpTok','#a57cff')}
   save();renderAll();if(S.hp.cur===0)toast('0 хитов: Касель без сознания. Спасброски от смерти');if(concPrompt)openInfo(concPrompt);
@@ -3225,7 +3236,7 @@ bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-12-20-kasel-9-7-resistance-confirmation';
+const BUILD='2026-12-20-kasel-9-8-compact-damage';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
