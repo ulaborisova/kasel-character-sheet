@@ -427,6 +427,18 @@ h1,h2,h3{font-family:"Cormorant Garamond",serif;font-weight:600;line-height:1;ma
 @keyframes up{from{transform:translateY(100%)}}
 .sheetbg h2{font-size:25px}
 .sheetbg .big{font-size:30px;padding:10px}
+.sheetbg form:has(.incoming-damage){max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);overflow-y:auto;overscroll-behavior:contain}
+.incoming-damage{display:flex;flex-direction:column;gap:7px;border:1px solid var(--line);border-radius:14px;padding:10px;background:rgba(165,124,255,.04)}
+.incoming-damage label{text-align:left;font-size:13px}
+.incoming-damage select{width:100%;min-height:40px;padding:8px 10px;font:inherit;font-size:16px;color:var(--ink);background:#0e0a0f;border:1px solid var(--line);border-radius:9px;color-scheme:dark}
+.damage-status,.damage-preview{font-size:13px;line-height:1.35;color:var(--mute);margin:0}
+.damage-status.active{color:#bfa6ff;font-weight:600}
+.damage-preview.resisted{color:#a5dab8;font-weight:600}
+.damage-preview.error{color:#ff9e9e}
+.damage-raven-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.damage-raven-choice[hidden]{display:none}
+.damage-raven-choice button{font:inherit;font-size:14px;font-weight:600;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 5px;text-align:center;background:#1d151e}
+.damage-raven-choice button[aria-pressed="true"]{border-color:var(--violet);color:#d9c8ff;background:rgba(165,124,255,.16)}
 .sheetbg .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sheetbg .three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sheetbg label{font-size:12.5px;color:var(--mute);display:flex;flex-direction:column;gap:3px;text-align:center}
@@ -2739,14 +2751,56 @@ function act(a){
   dice({label:'Кость хитов',n:1,s:S.hd.die,k:c,kl:'ТЕЛ',min:1,after:v=>{const before=S.hp.cur;S.hp.cur=Math.min(S.hp.max,S.hp.cur+v);save();renderAll();return `<div class="br">хиты ${before} → <b>${S.hp.cur}</b></div>`}})}
  if(a==='longRest'){if(S.exh)S.exh--;S.slots.used=0;S.slots.extra=0;hiC().forEach(c=>{S.hi[c].used=0;S.hi[c].extra=0});const dw=dawnItems();setTimeout(()=>{if(dw.length)toast('Рассвет: '+dw.join(', '))},2600);S.spt.used=0;S.shieldOn=0;S.death={s:0,f:0};setConcentration(null);S.hp.cur=S.hp.max;S.hp.temp=0;S.luck.used=0;S.chaos.used=0;S.hd.used=Math.max(0,S.hd.used-Math.max(1,Math.floor(S.level/2)));save();closeDrawer();renderAll();flash('#hpTok','#86c79c');toast('Утро. Силы вернулись');vib([10,60,10])}
 }
+/* Incoming damage: racial and temporary resistance never stack. */
+const DAMAGE_TYPES=[
+ ['acid','Кислотный'],['bludgeoning','Дробящий'],['cold','Холод'],['fire','Огонь'],
+ ['force','Силовое поле'],['lightning','Электричество'],['necrotic','Некротический'],
+ ['piercing','Колющий'],['poison','Яд'],['psychic','Психический'],['radiant','Излучение'],
+ ['slashing','Рубящий'],['thunder','Звук']
+];
+function incomingDamage(amount,type,ravenConfirmed=false){
+ const raven=isL3()&&S.ravenResistance&&ravenConfirmed;
+ const resisted=type!=='resolved'&&(raven||type==='necrotic');
+ return {amount:resisted?Math.floor(amount/2):amount,resisted,
+  reason:type==='resolved'?'Сопротивления уже учтены':raven?'Сопротивление после телепортации':type==='necrotic'?'Расовое сопротивление некротическому урону':'Нет сопротивления этому типу'};
+}
 function hpSheet(){
  const f=$('form');f.innerHTML=`<h2>Хиты: ${S.hp.cur} из ${S.hp.max}</h2>${hpExplanation()}<input class="big" name="n" type="number" inputmode="numeric" placeholder="сколько?" required>
+ <div class="incoming-damage"><p class="damage-status" id="damageStatus"></p>
+ <div class="damage-raven-choice" id="damageRavenChoice" role="group" aria-labelledby="damageStatus" hidden>
+ <button id="damageRavenYes" type="button" aria-pressed="false">Да, действует</button>
+ <button id="damageRavenNo" type="button" aria-pressed="false">Нет, закончилась</button></div>
+ <label>Тип входящего урона (только для урона)
+ <select name="damageType"><option value="">Выбери тип урона</option>${DAMAGE_TYPES.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}<option value="resolved">Уже с учётом сопротивлений</option></select></label>
+ <p class="damage-preview" id="damagePreview" aria-live="polite"></p></div>
  <div class="two"><button class="go red" type="submit" value="dmg">− Урон</button><button class="go grn" type="submit" value="heal">+ Лечение</button></div>
  <button class="go" type="submit" value="temp" style="border:1px solid var(--violet);color:var(--violet)">Временные хиты</button>`;
+ const type=f.elements.namedItem('damageType'),preview=$('damagePreview'),status=$('damageStatus'),choice=$('damageRavenChoice'),yes=$('damageRavenYes'),no=$('damageRavenNo');
+ let ravenAnswer=null;
+ const ravenPending=()=>isL3()&&!!S.ravenResistance;
+ const update=()=>{
+  const raven=ravenPending(),n=Math.abs(parseInt(f.n.value));
+  status.textContent=raven?'Защита после телепортации ещё действует?':'Постоянное сопротивление: некротический урон';
+  status.classList.toggle('active',raven);choice.hidden=!raven;
+  yes.setAttribute('aria-pressed',String(ravenAnswer===true));no.setAttribute('aria-pressed',String(ravenAnswer===false));
+  preview.className='damage-preview';
+  if(raven&&ravenAnswer===null){preview.textContent='Уточни, закончилась ли защита после телепортации.';return}
+  if(!type.value){preview.textContent='Введи исходный урон и выбери его тип.';return}
+  if(isNaN(n)){preview.textContent='Введи количество урона.';return}
+  const d=incomingDamage(n,type.value,ravenAnswer===true);
+  preview.classList.toggle('resisted',d.resisted);
+  preview.textContent=(d.resisted?`Урон: ${n} ÷ 2 → ${d.amount}. `:`Урон: ${d.amount}. `)+d.reason+'.';
+ };
+ f.n.addEventListener('input',update);type.addEventListener('change',update);
+ yes.onclick=()=>{ravenAnswer=true;update()};no.onclick=()=>{ravenAnswer=false;update()};
+ update();
  $('sheet').classList.add('on');setTimeout(()=>f.n.focus(),250);
- f.onsubmit=e=>{e.preventDefault();const n=Math.abs(parseInt(f.n.value));const how=e.submitter&&e.submitter.value;$('sheet').classList.remove('on');if(isNaN(n))return;
-  let concPrompt=null;
-  if(how==='dmg'){let d=n;const t=Math.min(S.hp.temp,d);S.hp.temp-=t;d-=t;S.hp.cur=Math.max(0,S.hp.cur-d);concPrompt=onConcentrationDamage(n);flash('#hpTok','#e0485e');vib([40,30,20]);document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}
+ f.onsubmit=e=>{e.preventDefault();const n=Math.abs(parseInt(f.n.value));const how=e.submitter&&e.submitter.value;if(isNaN(n))return;
+  if(!['dmg','heal','temp'].includes(how))return;
+  if(how==='dmg'&&ravenPending()&&ravenAnswer===null){preview.className='damage-preview error';preview.textContent='Выбери, действует ли ещё защита после телепортации.';yes.focus();return}
+  if(how==='dmg'&&!type.value){preview.className='damage-preview error';preview.textContent='Сначала выбери тип урона.';type.focus();return}
+  $('sheet').classList.remove('on');let concPrompt=null;
+  if(how==='dmg'){const actual=incomingDamage(n,type.value,ravenAnswer===true).amount;if(ravenPending()&&ravenAnswer===false)S.ravenResistance=false;let d=actual;const t=Math.min(S.hp.temp,d);S.hp.temp-=t;d-=t;S.hp.cur=Math.max(0,S.hp.cur-d);concPrompt=onConcentrationDamage(actual);if(actual>0){flash('#hpTok','#e0485e');vib([40,30,20]);document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}}
   else if(how==='heal'){if(S.hp.cur<=0)S.death={s:0,f:0};S.hp.cur=Math.min(S.hp.max,S.hp.cur+n);flash('#hpTok','#86c79c');vib(15)}
   else{S.hp.temp=Math.max(S.hp.temp,n);flash('#hpTok','#a57cff')}
   save();renderAll();if(S.hp.cur===0)toast('0 хитов: Касель без сознания. Спасброски от смерти');if(concPrompt)openInfo(concPrompt);
@@ -2917,7 +2971,7 @@ INFO.kasel_favdamage=()=>({t:'Дополнительный урон метки',
 INFO.kasel_blessing=()=>({t:'Благословение Королевы воронов',sub:`использований ${S.blessing.max-S.blessing.used} из ${S.blessing.max}`,body:'<p>Бонусным действием телепортируешься на расстояние до 30 футов в видимую свободную точку. Использований столько, каков бонус мастерства; восстанавливаются после продолжительного отдыха.</p><p>Дополнительное сопротивление всему урону появляется начиная с 3 уровня и сейчас не действует.</p>',acts:`<button data-act="blessUse" ${S.blessing.used>=S.blessing.max?'disabled':''}>Телепортироваться · потратить использование</button>`});
 INFO.kasel_twoweapon=()=>({t:'Сражение двумя оружиями',sub:'стиль боя · из PDF',body:'<p>При атаке вторым лёгким клинком бонусным действием добавляется модификатор Ловкости <b>+2</b> к урону, как и у основной атаки.</p>',acts:`<button data-act="atk:offhand">Атака вторым клинком · к20 +4</button>`});
 INFO.kasel_canny=()=>({t:'Искусный исследователь — Хитрец',sub:'1 уровень · уже учтено',body:'<p>В листе указана компетенция во Восприятии (+6 всего), а также языки Бездны и Небесный. Особенности 6-го и 10-го уровней в боевую механику не добавлены.</p>',acts:''});
-INFO.kasel_race=()=>({t:'Особенности шадар-кая',sub:'расовые умения по PDF',body:'<p><b>Тёмное зрение:</b> 60 футов. <b>Наследие фей:</b> преимущество на спасброски против очарования. <b>Некротическое сопротивление:</b> сопротивление некротическому урону.</p><p><b>Транс:</b> 4 часа медитации вместо сна; после транса два временных владения оружием или инструментами до следующего долгого отдыха.</p>',acts:''});
+INFO.kasel_race=()=>({t:'Особенности шадар-кая',sub:'расовые умения по PDF',body:'<p><b>Тёмное зрение:</b> 60 футов. <b>Наследие фей:</b> преимущество на спасброски против очарования. <b>Некротическое сопротивление:</b> сопротивление некротическому урону. При внесении урона в мои хиты выбери некротический тип — лист автоматически поделит его пополам с округлением вниз.</p><p><b>Транс:</b> 4 часа медитации вместо сна; после транса два временных владения оружием или инструментами до следующего долгого отдыха.</p>',acts:''});
 INFO.kasel_next=()=>({t:'Следующий уровень',sub:'пока не настроен',body:'<p>Способности следующих уровней будут добавлены отдельно после согласования с мастером. Сейчас никакие новые способности автоматически не открываются.</p>',acts:''});
 INFO.heart=()=>({t:'Предыстория — Преследуемый',sub:'сведения утверждённого листа',body:'<p>Предыстория: Преследуемый. Дополнительное механическое умение не описано в PDF; не добавляем его без уточнения.</p>',acts:''});
 INFO.ac=()=>({t:'Класс доспеха',sub:'13 по утверждённому листу',body:'<p>Класс доспеха Каселя — <b>13</b>. При атаке врага результат должен достигнуть или превысить КД.</p>',acts:''});
@@ -3055,7 +3109,7 @@ INFO.kasel_magic=()=>({t:'Магия сумрачного охотника',sub:
 INFO.kasel_umbral=()=>({t:'Теневой взор (Сумрачное зрение)',sub:'Сумрачный охотник · 3 уровень',body:'<p>Твоё расовое тёмное зрение увеличивается на 30 футов — до <b>90 футов</b>.</p><p>В темноте ты невидим для существ, которые полагаются на тёмное зрение, чтобы увидеть тебя в этой темноте. Это не общая невидимость при тусклом свете или против других способов восприятия.</p>',acts:''});
 INFO.kasel_awareness=()=>({t:'Первозданная осведомлённость',sub:'Следопыт · 3 уровень · стандартное умение 2014',body:'<p>Действием расходуешь ячейку заклинания. В течение 1 минуты за каждый круг ячейки чувствуешь, присутствуют ли в пределах 1 мили (5280 футов) аберрации, небожители, драконы, элементали, феи, исчадия или нежить.</p><p>Если находишься в избранной местности (при наличии соответствующего умения), дальность до 6 миль. Количество и местоположение существ не раскрываются. Концентрация не требуется.</p>',acts:`<button data-act="l3awareness" ${slotsLeft()?'':'disabled'}>Применить · ячейка 1 круга (${slotsLeft()})</button>`});
 const baseBlessing=INFO.kasel_blessing,baseRace=INFO.kasel_race,baseMove=INFO.move,baseLong=INFO.long,baseMark=INFO.kasel_mark,baseTurn=INFO.turn;
-INFO.kasel_blessing=()=>{const d=baseBlessing();if(isL3()){d.body=d.body.replace('Дополнительное сопротивление всему урону появляется начиная с 3 уровня и сейчас не действует.','Сразу после телепортации получаешь сопротивление всему урону до начала своего следующего хода.');if(S.ravenResistance){d.body+='<p><b>Сопротивление всему урону активно.</b> Урон делится пополам с округлением вниз; при внесении хитов указывай фактически полученный урон.</p>';d.acts+='<button class="ghost" data-act="l3startTurn">Начался следующий ход · снять сопротивление</button>'}}return d};
+INFO.kasel_blessing=()=>{const d=baseBlessing();if(isL3()){d.body=d.body.replace('Дополнительное сопротивление всему урону появляется начиная с 3 уровня и сейчас не действует.','Сразу после телепортации получаешь сопротивление всему урону до начала своего следующего хода.');if(S.ravenResistance){d.body+='<p><b>Защита после телепортации ещё не снята.</b> В окне хитов лист спросит, действует ли она. Если да, любой урон делится пополам с округлением вниз; если нет, защита снимается до следующей телепортации.</p>';d.acts+='<button class="ghost" data-act="l3startTurn">Начался следующий ход · снять сопротивление</button>'}}return d};
 INFO.kasel_race=()=>{const d=baseRace();if(isL3())d.body=d.body.replace('60 футов','90 футов (60 + 30 от Теневого взора)');return d};
 INFO.move=()=>{const d=baseMove();if(isL3()){d.body+=`<p>Первый ход боя: +10 футов. Усиленная атака «Удара зефира»: +30 футов до конца хода. Оба бонуса могут складываться (до 70 футов без ограничений).</p>`;d.acts=`${S.firstTurn||S.zephyrSpeed?'<button data-act="l3endTurn">Завершить ход · убрать бонусы скорости</button>':''}${S.ravenResistance?'<button class="ghost" data-act="l3startTurn">Начался следующий ход · снять сопротивление</button>':''}`}return d};
 INFO.long=()=>{const d=baseLong();d.body=d.body.replace('2 ячейки первого круга',`${S.slots.max} ячейки первого круга`);return d};
@@ -3068,7 +3122,7 @@ const baseHeadL3=renderHead;renderHead=function(){baseHeadL3();const r=$('cl').q
 const baseEffSpeed=effSpeed;effSpeed=function(){if(!isL3())return baseEffSpeed();const C=S.cond||{},e=S.exh||0;if(e>=5||Object.keys(C).some(k=>C[k]&&COND[k]?.fx.spd0))return 0;const v=S.speed+(S.firstTurn?10:0)+(S.zephyrSpeed?30:0);return e>=2?v/2:v};
 const featureCard=(id,label,detail,icon)=>`<button class="fc" data-info="${id}"><div class="t">${rangerSVG(icon)} ${label}<small>${detail}</small></div></button>`;
 const baseFateL3=renderFate;renderFate=function(){baseFateL3();if(isL3())$('fate').insertAdjacentHTML('beforeend',featureCard('kasel_ambush','Ужасная засада',S.firstTurn?'первый ход · активна':'инициатива · первый ход','blade')+featureCard('kasel_umbral','Теневой взор','90 фт · темнота','eye')+featureCard('kasel_awareness','Первозданная осведомлённость','действие · 1 ячейка','rune')+featureCard('kasel_magic','Магия сумрачного охотника','Маскировка · дополнительное заклинание','moon'))};
-const baseFightL3=renderFight;renderFight=function(){baseFightL3();if(!isL3())return;const a=(id,n,d,i)=>`<button class="atk" data-info="${id}"><b class="with-ki">${rangerSVG(i)} ${n}</b><div class="hit"><span class="dm">${d}</span></div></button>`;$('fAct').insertAdjacentHTML('beforeend',a('kasel_ambush','Ужасная засада',S.firstTurn?(S.ambushUsed?'атака использована':'доп. атака · 1к8'):'первый ход · +10 фт','blade')+a('kasel_awareness','Первозданная осведомлённость','действие · 1 ячейка','eye'));$('fRe').insertAdjacentHTML('beforeend',a('sp_zephyr_strike','Удар зефира',S.conc==='zephyr_strike'?'концентрация · действует':'бонусное действие · 1 ячейка','rune'));if(S.ravenResistance)$('fRes').insertAdjacentHTML('beforeend',featureCard('kasel_blessing','Сопротивление всему урону','до начала следующего хода','shield'));requestAnimationFrame(fitFight)};
+const baseFightL3=renderFight;renderFight=function(){baseFightL3();if(!isL3())return;const a=(id,n,d,i)=>`<button class="atk" data-info="${id}"><b class="with-ki">${rangerSVG(i)} ${n}</b><div class="hit"><span class="dm">${d}</span></div></button>`;$('fAct').insertAdjacentHTML('beforeend',a('kasel_ambush','Ужасная засада',S.firstTurn?(S.ambushUsed?'атака использована':'доп. атака · 1к8'):'первый ход · +10 фт','blade')+a('kasel_awareness','Первозданная осведомлённость','действие · 1 ячейка','eye'));$('fRe').insertAdjacentHTML('beforeend',a('sp_zephyr_strike','Удар зефира',S.conc==='zephyr_strike'?'концентрация · действует':'бонусное действие · 1 ячейка','rune'));if(S.ravenResistance)$('fRes').insertAdjacentHTML('beforeend',featureCard('kasel_blessing','Защита после телепортации','уточняется при получении урона','shield'));requestAnimationFrame(fitFight)};
 const baseSocialL3=renderSRes;renderSRes=function(){baseSocialL3();if(isL3())$('sres').insertAdjacentHTML('beforeend',featureCard('kasel_umbral','Теневой взор','90 фт · темнота','eye')+featureCard('kasel_awareness','Первозданная осведомлённость','действие · 1 ячейка','rune'))};
 // Use the same roll pipeline, including critical hits; distinguish the two extra damage types.
 const baseAtkL3=atkSpec;atkSpec=function(k){const p=baseAtkL3(k);p.dmg.k=mod(S.ab.dex);p.rangedWeapon=k==='bow';return p};
@@ -3171,7 +3225,7 @@ bioViewer.addEventListener('click',e=>{if(e.target===bioViewer)closeBioViewer();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!bioViewer.hidden)closeBioViewer();});
 /* самообновление: сайт разрешает телефону держать старую копию до 10 минут.
    При открытии и при возврате в приложение тихо проверяем, нет ли версии новее, и сразу её грузим. */
-const BUILD='2026-12-19-kasel-9-5-concentration-save';
+const BUILD='2026-12-20-kasel-9-7-resistance-confirmation';
 function checkUpdate(){if(location.protocol==='file:')return;
  fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
   const m=t.match(/const BUILD='([^']+)'/);if(!m||m[1]===BUILD)return;
